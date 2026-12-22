@@ -153,6 +153,12 @@ window.addEventListener("contextmenu",e=>{
   host.menu(item,e.clientX,e.clientY)
  }
 },true)
+// The upstream link includes a callback to the private local editor.
+window.addEventListener("click",event=>{
+ if(!event.target.closest?.("a.library-menu-browse-button"))return
+ event.preventDefault()
+ window.open("https://libraries.excalidraw.com/?theme=light&sort=default","_blank","noopener,noreferrer")
+},true)
 window.addEventListener("pointerdown",()=>host.dismiss(),true)
 window.addEventListener("pagehide",()=>{if(dirty&&api)host.finalSave(payload())})
 function mark(id,props){

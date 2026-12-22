@@ -116,7 +116,18 @@ internal static class AtlasWindow {
                     await view.EnsureCoreWebView2Async(env);
                     var core = view.CoreWebView2;
                     core.NavigationStarting += (s,e) => { if (e.Uri != args[0]) e.Cancel = true; };
-                    core.NewWindowRequested += (s,e) => { e.Handled = true; };
+                    core.NewWindowRequested += (s,e) => {
+                        e.Handled = true;
+                        const string libraryUrl = "https://libraries.excalidraw.com/?theme=light&sort=default";
+                        if (!e.IsUserInitiated || e.Uri != libraryUrl) return;
+                        try {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(libraryUrl) {
+                                UseShellExecute = true
+                            });
+                        } catch (System.ComponentModel.Win32Exception) {
+                            MessageBox.Show(window, "无法启动默认浏览器，请检查 Windows 默认应用设置。", "Sztuer · 素材库");
+                        }
+                    };
                     core.Settings.IsStatusBarEnabled = false;
                     core.Settings.AreDefaultContextMenusEnabled = false;
                     core.WebMessageReceived += (s,e) => {
