@@ -79,7 +79,7 @@ npm.cmd --prefix editor ci
 powershell.exe -NoProfile -File tools/build-flow.ps1
 ```
 
-安装包在 `dist/Sztuer-v1.0-x64.msi`。在 [Releases](https://github.com/Aerries95/Sztuer/releases) 可获取校验文件和早期构建。
+安装包在 `dist/Sztuer-v1.0-x64.msi`。在 [Releases](https://github.com/Aerries95/Sztuer/releases) 可获取安装包和 SHA-256 校验文件。
 
 ## 反馈与致谢
 
