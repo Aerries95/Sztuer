@@ -1,9 +1,8 @@
 """Canvas commands shared by local and assistant workflows."""
 import uuid
-import math
 import colorsys
 import hashlib
-from collections import defaultdict
+from sztuer_core import compute
 from graphlib import CycleError, TopologicalSorter
 
 
@@ -76,34 +75,10 @@ def connect(lib,p,src,dst,remove=False,flow=False):
 
 
 def balanced_positions(parents,origin):
-    """Center sibling roots in equal pairs, allowing room for the larger subtree."""
-    children=defaultdict(list)
-    for key,parent in parents.items():
-        children[parent].append(key)
-    offsets={}
-    def measure(key):
-        group=children[key]
-        radii=[measure(k) for k in group]
-        middle=len(group)//2
-        reach=radii[middle] if len(group)%2 else 0
-        if len(group)%2:
-            offsets[group[middle]]=0
-        for i in reversed(range(middle)):
-            j=len(group)-1-i
-            radius=max(radii[i],radii[j])
-            distance=reach+radius
-            offsets[group[i]],offsets[group[j]]=-distance,distance
-            reach=distance+radius
-        return max(105,reach)
-    measure(None)
-    positions={}
-    def place(key,x,y):
-        for child in children[key]:
-            cy=y+offsets[child]
-            positions[child]=(x,cy)
-            place(child,x+280,cy)
-    place(None,origin,0)
-    return positions
+    indexes = {key: i for i, key in enumerate(parents)}
+    tree = [indexes[p] if p is not None else None for p in parents.values()]
+    coords = compute("balance", origin, tree)
+    return {key: tuple(point) for key, point in zip(parents, coords, strict=True)}
 
 
 def directory_node_id(p,f):
@@ -131,58 +106,12 @@ def arrange_canvas(lib,p,aspect=1.7):
             cycle=error.args[1]
             src,dst=next(((a,b) for a,b in zip(cycle,cycle[1:]) if parents[b]!=a),(cycle[0],cycle[1]))
             incoming[dst].remove(src)
-    depth={}
-    children=defaultdict(list)
-    for i in order:
-        sources=incoming[i]
-        depth[i]=max((depth[s]+1 for s in sources),default=0)
-        # Use one structural parent for vertical grouping; all dependencies determine the column.
-        parent=parents[i] if parents[i] in sources else max(sources,key=depth.get,default=None)
-        children[parent].append(i)
-    # Measure each family separately. Only terminal siblings share a grid;
-    # a sibling with descendants gets an uninterrupted band for its whole subtree.
-    aspect=max(.45,min(4,float(aspect)))
-    heights={}
-    offsets={}
-    for i in [*reversed(order),None]:
-        group=children[i]
-        if not group:
-            heights[i]=180
-            continue
-        if len(group)>=5 and all(not children[c] and len(incoming[c])<=1 for c in group):
-            columns=min(4,max(1,round(math.sqrt(len(group)*aspect*196/290)/1.25)))
-            rows=math.ceil(len(group)/columns)
-            heights[i]=180+(rows-1)*196
-            for col in range(columns):
-                part=group[col*len(group)//columns:(col+1)*len(group)//columns]
-                for row,c in enumerate(part):
-                    offsets[c]=(col,(row-(rows-1)/2)*196)
-        else:
-            gap=32
-            heights[i]=sum(heights[c] for c in group)+gap*(len(group)-1)
-            cursor=-heights[i]/2
-            for c in group:
-                offsets[c]=(0,cursor+heights[c]/2)
-                cursor+=heights[c]+gap
-    positions={}
-    owners={child:parent for parent,group in children.items() for child in group}
-    fixed={n["id"]:(n["x"],n["y"]) for n in nodes if n["locked"]}
-    occupied=list(fixed.values())
-    for i in order:
-        if i in fixed:
-            positions[i]=fixed[i]
-            continue
-        col,dy=offsets[i]
-        parent=owners[i]
-        px,py=positions[parent] if parent is not None else (-290,0)
-        x=max([px+(col+1)*290]+[positions[s][0]+290 for s in incoming[i]])
-        y=py+dy
-        if fixed:
-            for ox,oy in sorted((v for v in occupied if abs(v[0]-x)<227),key=lambda v:v[1]):
-                if abs(oy-y)<196:
-                    y=oy+196
-            occupied.append((x,y))
-        positions[i]=(x,y)
+    indexes = {key: i for i, key in enumerate(order)}
+    fixed = {n["id"]: (n["x"], n["y"]) for n in nodes if n["locked"]}
+    inputs = [(indexes.get(parents[key]), [indexes[src] for src in incoming[key]], fixed.get(key))
+              for key in order]
+    coords = compute("arrange", float(aspect), inputs)
+    positions = {key: tuple(point) for key, point in zip(order, coords, strict=True)}
     with lib.db:
         lib.db.executemany("update nodes set x=?,y=? where p=? and id=?",
             [(*positions[n["id"]],p,n["id"]) for n in nodes if positions[n["id"]]!=(n["x"],n["y"])])

@@ -6,11 +6,11 @@
 
 Windows 本地项目工作台 · 文件树 · 思维导图 · Excalidraw 流程图
 
-[![Windows x64](https://img.shields.io/badge/Windows-x64-2856c4?style=flat-square)](https://github.com/Aerries95/Sztuer/releases/tag/v1.0)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-2856c4?style=flat-square)](https://github.com/Aerries95/Sztuer/releases/tag/v1.1)
 [![Release](https://img.shields.io/github/v/release/Aerries95/Sztuer?style=flat-square&label=release)](https://github.com/Aerries95/Sztuer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Aerries95/Sztuer/total?style=flat-square)](https://github.com/Aerries95/Sztuer/releases)
 
-[**下载 Windows 安装包**](https://github.com/Aerries95/Sztuer/releases/download/v1.0/Sztuer-v1.0-x64.msi) · [使用示例](#用一个月的票据试试) · [版本记录](CHANGELOG.md) · [English](README.en.md)
+[**下载 Windows 安装包**](https://github.com/Aerries95/Sztuer/releases/download/v1.1/Sztuer-v1.1-x64.msi) · [使用示例](#用一个月的票据试试) · [版本记录](CHANGELOG.md) · [English](README.en.md)
 
 </div>
 
@@ -20,11 +20,11 @@ Windows 本地项目工作台 · 文件树 · 思维导图 · Excalidraw 流程�
 
 ## 三分钟上手
 
-1. 下载 [Sztuer 1.0 x64](https://github.com/Aerries95/Sztuer/releases/download/v1.0/Sztuer-v1.0-x64.msi)，在 Windows 上双击安装。首次运行可直接体验内置示例项目。
+1. 下载 [Sztuer 1.1 x64](https://github.com/Aerries95/Sztuer/releases/download/v1.1/Sztuer-v1.1-x64.msi)，在 Windows 上双击安装。首次运行可直接体验内置示例项目。
 2. 新建项目，拖入文件夹。在思维导图的工具栏选择「按目录生成导图」，文件夹生成分支，单个文件留在关联列表中。
 3. 切到「流程图」，从左侧拖入需要的任务。画箭头尝试不同方案，确认先后关系后再右键选择「设为前置依赖」。
 
-> 从早期版本升级时，建议在「设置 → 项目版本」保存快照，再从系统托盘退出 Sztuer。安装完成后从桌面快捷方式打开。正式版编号从 1.0 开始，Windows 内部版本为 1.0.0。
+> 从早期版本升级时，建议在「设置 → 项目版本」保存快照，再从系统托盘退出 Sztuer。安装完成后从桌面快捷方式打开。当前 Windows 内部版本为 1.1.0。
 
 ## 用一个月的票据试试
 
@@ -69,7 +69,7 @@ Windows 本地项目工作台 · 文件树 · 思维导图 · Excalidraw 流程�
 
 ## 从源码运行
 
-适用于 Windows x64。开发环境使用 Python 3.14、Node.js 24、Edge WebView2 Runtime、.NET Framework 4.8 和 WiX 6。详细命令见 [构建与测试](docs/BUILD.md)。
+适用于 Windows x64。开发环境使用 Rust stable x64、Python 3.14、Node.js 24、Edge WebView2 Runtime、.NET Framework 4.8 和 WiX 6。详细命令见 [构建与测试](docs/BUILD.md)。
 
 ```powershell
 git clone https://github.com/Aerries95/Sztuer.git
@@ -79,7 +79,7 @@ npm.cmd --prefix editor ci
 powershell.exe -NoProfile -File tools/build-flow.ps1
 ```
 
-安装包在 `dist/Sztuer-v1.0-x64.msi`。在 [Releases](https://github.com/Aerries95/Sztuer/releases) 可获取安装包和 SHA-256 校验文件。
+安装包在 `dist/Sztuer-v1.1-x64.msi`。在 [Releases](https://github.com/Aerries95/Sztuer/releases) 可获取安装包和 SHA-256 校验文件。
 
 ## 反馈与致谢
 

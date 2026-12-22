@@ -1,22 +1,22 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Codepage="65001" UpgradeCode="{04E085A5-D96A-4AD4-86E9-D703CF502E1D}" Manufacturer="Sztuer" Language="2052" Name="Sztuer" Version="1.0.0" Scope="perUser">
+  <Package Codepage="65001" UpgradeCode="{04E085A5-D96A-4AD4-86E9-D703CF502E1D}" Manufacturer="Sztuer" Language="2052" Name="Sztuer" Version="1.1.0" Scope="perUser">
     <UI>
       <TextStyle Id="SetupFont" FaceName="Microsoft YaHei UI" Size="9" />
-      <Dialog Id="ConfirmSetup" X="50" Y="50" Width="300" Height="130" Title="Sztuer v1.0">
+      <Dialog Id="ConfirmSetup" X="50" Y="50" Width="300" Height="130" Title="Sztuer v1.1">
         <Control Id="Install" Type="PushButton" X="164" Y="98" Width="58" Height="18" Text="安装" TabSkip="no" Default="yes">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="228" Y="98" Width="58" Height="18" Text="取消" TabSkip="no" Cancel="yes">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
-        <Control Id="Intro" Type="Text" X="14" Y="18" Width="272" Height="48" Text="安装或升级 Sztuer 1.0。请先通过系统托盘退出正在运行的 Sztuer。安装后可从桌面或开始菜单打开。" TabSkip="yes" />
+        <Control Id="Intro" Type="Text" X="14" Y="18" Width="272" Height="48" Text="安装或升级 Sztuer 1.1。请先通过系统托盘退出正在运行的 Sztuer。安装后可从桌面或开始菜单打开。" TabSkip="yes" />
       </Dialog>
-      <Dialog Id="FinishSetup" X="50" Y="50" Width="300" Height="130" Title="Sztuer v1.0">
+      <Dialog Id="FinishSetup" X="50" Y="50" Width="300" Height="130" Title="Sztuer v1.1">
         <Control Id="Finish" Type="PushButton" X="228" Y="98" Width="58" Height="18" Text="完成" TabSkip="no" Default="yes" Cancel="yes">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
-        <Control Id="DoneText" Type="Text" X="14" Y="18" Width="272" Height="48" Text="已安装 Sztuer 1.0。请通过桌面快捷方式启动新版。" TabSkip="yes" />
+        <Control Id="DoneText" Type="Text" X="14" Y="18" Width="272" Height="48" Text="已安装 Sztuer 1.1。请通过桌面快捷方式启动新版。" TabSkip="yes" />
       </Dialog>
       <Dialog Id="ErrorDlg" ErrorDialog="yes" Width="330" Height="145" Title="Sztuer 安装程序">
         <Control Id="ErrorText" Type="Text" X="16" Y="15" Width="300" Height="87" Text="[ErrorText]" TabSkip="no" />
@@ -56,7 +56,7 @@
             <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Icon="Sztuer.ico" WorkingDirectory="INSTALLFOLDER" Name="Sztuer" Target="[#AppExe]" />
             <RemoveFolder Id="CleanEmptyPrograms" On="uninstall" Directory="Programs" />
             <RemoveFolder Id="RemoveProgramFolder" On="uninstall" Directory="INSTALLFOLDER" />
-            <File Id="AppExe" Name="Sztuer.exe" Source="dist/Sztuer-1.0.0.exe" />
+            <File Id="AppExe" Name="Sztuer.exe" Source="dist/Sztuer-1.1.0.exe" />
             <RegistryValue Id="regQmUcZZ8B7jfnsurtdB1mvHLZzLw" Key="Software\Sztuer\Installer" Name="Installed" Root="HKCU" Type="integer" Value="1" KeyPath="yes" />
           </Component>
         </Directory>

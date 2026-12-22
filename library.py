@@ -12,6 +12,7 @@ import tempfile
 import threading
 import uuid
 import zipfile
+from sztuer_core import file_tree
 from graph_ops import with_wire_colors, project_progress
 
 
@@ -33,6 +34,13 @@ def native_hide(path, hidden):
     flags = os.stat(path).st_file_attributes
     if not ctypes.windll.kernel32.SetFileAttributesW(str(path), (flags | 2) if hidden else (flags & ~2 or 128)):
         raise ctypes.WinError()
+
+
+class Scan(dict):
+    """Disk inventory by path for the watcher and by stable ID for state()."""
+    def __init__(self):
+        super().__init__()
+        self.by_id = {}
 
 
 class Library:
@@ -166,18 +174,14 @@ class Library:
         # Match paths first, then use Windows file IDs to retain links across external moves.
         rows=self.rows("select * from files where p=?",(p,))
         root=self.path(p,None)
-        index={r["id"]:r for r in rows}
-        paths={None:root}
-        def location(i):
-            if i not in paths:
-                r=index[i]
-                base=None if r["trash"] else location(r["parent"])
-                paths[i]=base/r["name"] if base else None
-            return paths[i]
-        live={i:r for i,r in index.items() if location(i) is not None}
-        by_path={paths[i]:i for i in live}
+        live = {}
+        by_path = {}
+        for row, entry in zip(rows, file_tree(rows), strict=True):
+            if not entry[1]:
+                live[row["id"]] = row
+                by_path[root / entry[0]] = row["id"]
         disk=[]
-        scanned={}
+        scanned=Scan()
         def scan(folder):
             for path in folder.iterdir():
                 info=path.lstat()
@@ -208,6 +212,7 @@ class Library:
                 elif (live[i]["parent"],live[i]["name"],live[i]["size"],live[i]["disk_id"])!=(parent,path.name,0 if d else size,ino):
                     self.db.execute("update files set parent=?,name=?,size=?,disk_id=? where id=?",(parent,path.name,0 if d else size,ino,i))
                 matched[path]=i
+                scanned.by_id[i] = scanned[path]
             for i in unused:
                 self.db.execute("update files set parent=null where parent=? and trash=1",(i,))
                 self.db.execute("delete from files where id=?",(i,))
@@ -283,34 +288,31 @@ class Library:
         self.project(p)
         files = self.rows("select * from files where p=? order by dir desc,name collate nocase",(p,))
         index = {i["id"]:i for i in files}
-        paths={None:self.home/p/"文件"}
-        new_ids=[]
-        def resolve(i):
-            if "hidden" in i:
-                return
-            parent = index.get(i["parent"])
-            if parent:
-                resolve(parent)
-            i["inTrash"] = bool(i["trash"] or parent and parent["inTrash"])
-            i["system"] = False
-            if not i["inTrash"]:
-                path = paths[i["parent"]]/i["name"]
-                paths[i["id"]]=path
-                try:
-                    info=scanned.get(path) if scanned is not None else path.stat()
-                except FileNotFoundError:
-                    info=None
-                if info:
-                    i["modified"]=str(info.st_mtime_ns)
-                    if not i.get("disk_id"):
-                        i["disk_id"]=str(info.st_ino)
-                        new_ids.append((i["disk_id"],i["id"]))
-                    i["system"] = bool(info.st_file_attributes & 2)
-                    if not i["dir"]:
-                        i["size"] = info.st_size
-            i["hidden"] = bool(i["system"] or i["soft"] or parent and parent["hidden"])
-        for item in files:
-            resolve(item)
+        root = self.path(p, None)
+        new_ids = []
+        if scanned is None:
+            tree = file_tree(files, root)
+        else:
+            hidden = {key for key, info in scanned.by_id.items() if info.st_file_attributes & 2}
+            tree = file_tree(files, system_hidden=hidden)
+        for item, (relative, removed, hidden, system, size, modified) in zip(files, tree, strict=True):
+            item.update(inTrash=removed, hidden=hidden, system=system)
+            if removed:
+                continue
+            info = scanned.by_id.get(item["id"]) if scanned is not None else None
+            if info is not None:
+                modified, size = str(info.st_mtime_ns), info.st_size
+            if modified is not None:
+                item["modified"] = modified
+                if not item["dir"]:
+                    item["size"] = size
+                if not item.get("disk_id"):
+                    try:
+                        info = info or (root / relative).lstat()
+                    except FileNotFoundError:
+                        continue
+                    item["disk_id"] = str(info.st_ino)
+                    new_ids.append((item["disk_id"], item["id"]))
         if new_ids:
             with self.db:
                 self.db.executemany("update files set disk_id=? where id=?",new_ids)
@@ -397,11 +399,18 @@ class Library:
     def manifest(self,p,mode):
         if mode not in ("all","visible","hidden"):
             raise ValueError("请选择隐藏项范围。")
-        root = self.path(p,None)
-        return [dict(id=i["id"],path=self.path(p,i["id"]).relative_to(root).as_posix(),
-                     dir=i["dir"],hidden=i["hidden"],size=i["size"])
-                for i in self.state(p)["files"] if not i["inTrash"] and
-                (mode=="all" or i["hidden"]==(mode=="hidden"))]
+        self.project(p)
+        rows = self.rows("""select id,parent,name,dir,size,soft,trash from files
+                            where p=? order by dir desc,name collate nocase""", (p,))
+        tree = file_tree(rows, self.path(p, None), mode)
+        result = []
+        for item, entry in zip(rows, tree, strict=True):
+            if entry is None:
+                continue
+            relative, _, hidden, _, size, _ = entry
+            result.append(dict(id=item["id"], path=relative, dir=item["dir"], hidden=hidden,
+                               size=item["size"] if item["dir"] or size is None else size))
+        return result
 
     def export(self,p,mode,fmt,dest,expected):
         entries = self.manifest(p,mode)
@@ -413,6 +422,7 @@ class Library:
         with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
             stage = Path(temp)/"content"
             stage.mkdir()
+            source = self.path(p, None)
             checks = []
             for e in entries:
                 target = stage/e["path"]
@@ -420,7 +430,7 @@ class Library:
                     target.mkdir(parents=True,exist_ok=True)
                 else:
                     target.parent.mkdir(parents=True,exist_ok=True)
-                    shutil.copyfile(self.path(p,e["id"]),target)
+                    shutil.copyfile(source / e["path"], target)
                     with target.open("rb") as stream:
                         checks.append(f"{hashlib.file_digest(stream,'md5').hexdigest()}  {e['path']}")
             manifest = stage/"MD5SUMS.txt"

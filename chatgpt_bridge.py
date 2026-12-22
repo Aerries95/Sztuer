@@ -152,7 +152,7 @@ class Bridge:
         method=msg.get("method")
         if method=="initialize":
             return {"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},
-                              "serverInfo":{"name":"Sztuer","version":"1.0.0"}}}
+                              "serverInfo":{"name":"Sztuer","version":"1.1.0"}}}
         if method=="ping":
             return {"result":{}}
         if method=="tools/list":

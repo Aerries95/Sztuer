@@ -10,6 +10,7 @@
 | [思源黑体](https://github.com/adobe-fonts/source-han-sans) | 备用字体，见 [OFL](ui/SourceHanSans-LICENSE.txt) |
 | [Lucide](https://lucide.dev/) | 操作图标，见 [许可证](ui/Lucide-LICENSE.txt) |
 | [Live Orb](https://www.23rd.dev/docs/components/live-orb) | 助手悬浮球 |
+| [Rust 依赖](rust-core/Cargo.lock) | 文件树与导图计算库，见 [MIT 许可汇总](ui/Rust-LICENSE.txt) |
 | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | 桌面浏览器控件，见 [许可](native/bin/LICENSE.txt) 和 [声明](native/bin/NOTICE.txt) |
 
 编辑器构建会把所安装 npm 依赖中的许可文本汇总到 `ui/editor/licenses.txt`。各第三方资源遵循各自的许可和商标条款。

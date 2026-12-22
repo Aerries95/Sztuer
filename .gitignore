@@ -8,6 +8,8 @@ node_modules/
 /build/
 /dist/
 /ui/editor/
+/rust-core/target/
+/native/bin/sztuer_core.dll
 /native/bin/AtlasWindow.exe
 /native/bin/AtlasWindow.xaml
 *.msi
