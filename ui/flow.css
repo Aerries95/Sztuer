@@ -1,0 +1,34 @@
+#flowBar,.modes,#sheetTools,#flowActs,.flowTabs{display:flex;align-items:center;gap:4px}
+#flowBar{position:absolute;top:14px;left:20px;right:15px;z-index:3;pointer-events:none;flex-wrap:wrap;gap:12px}
+#flowBar>*{pointer-events:auto}
+#flowBar [hidden],#flowPopup[hidden],body.flowActive :is(#board,#tools,#heading,#minimap),#sidebar.flowTasks :is(.side-title,.drop-root,.tree,.side-bottom),#sidebar:not(.flowTasks) .flowList{display:none!important}
+.modes,#flowPopup,#sheetTools,.flowTabs{padding:4px;background:var(--panel);backdrop-filter:blur(19px) saturate(1.2);border-radius:24px;box-shadow:var(--lift);border:1px solid var(--rim)}
+#flowBar button,.flowTabs button,#flowPopup button,.flowList button{color:var(--ink);background:transparent;display:flex;align-items:center;gap:6px;padding:0 13px;height:33px;border-radius:22px;font-size:13px;white-space:nowrap;transition:background .18s,color .18s}
+#flowBar button:hover,.flowList button:hover,#flowPopup button:hover,.flowTabs button:hover,#flowPopup .picked,.flowTabs .picked{background:var(--container);color:var(--on-container)}
+#flowBar button[aria-pressed=true]{background:var(--green);color:var(--on-primary)}
+#flowBar #flowSave{font-size:11px;color:var(--sub);padding:0 4px}
+#flowBar #sheets{max-width:170px;overflow:hidden}
+#flowBar :is(#flowCopy,#flowImage,#flowFit){padding:0 8px}
+#flowBar #flowActs button{background:var(--tint);color:var(--green)}
+#workspace #heading{top:68px;left:24px}
+#heading h1{display:none}
+#heading .summary{font-size:12px}
+#flowFrame{position:absolute;inset:66px 8px 10px 9px;width:calc(100% - 17px);height:calc(100% - 76px);border:0;border-radius:20px;animation:flowIn .2s ease-out}
+body.flowActive #inspector{top:70px}
+body.flowActive #orbBtn{bottom:82px}
+body.flowActive #workspace:after{pointer-events:none}
+#flowPopup{position:fixed;z-index:99;min-width:178px;max-width:340px;max-height:70vh;overflow:auto;padding:7px;border-radius:18px}
+#flowPopup hr{border:0;border-top:1px solid var(--line)}
+#flowPopup button,.flowList button{justify-content:flex-start;width:100%;overflow:hidden}
+.flowTabs{margin:10px 0;justify-content:center;flex-shrink:0}
+.flowList{overflow:auto;flex:1;min-height:0}
+.flowList input{width:100%;border-radius:18px;border:1px solid var(--rim);background:var(--panel);color:var(--ink);outline-color:var(--green);margin:5px 0 10px;padding:9px;font-size:12px}
+.flowList button{cursor:grab;height:40px}
+#flowParent{height:144px}
+.editorFrame{margin:0;background:transparent}
+.editorFrame #root{height:100vh}
+.editorFrame .excalidraw{--color-primary:#37774a;--color-primary-darker:#245a36;--color-primary-light:#d3e9d9;--color-primary-contrast-offset:#d3e9d9;--border-radius-lg:18px;--border-radius-md:12px}
+.editorFrame .excalidraw .Island{backdrop-filter:blur(15px);border-radius:17px}
+@keyframes flowIn{from{opacity:0;transform:translateY(4px)}}
+@media(max-width:1030px){body.flowActive #flowFrame{top:116px;height:calc(100% - 126px)}body.flowActive #inspector{top:118px}#sheetTools{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){#flowFrame{animation:none}}
