@@ -40,10 +40,10 @@ def configure(lib,a):
 def context(lib,p):
     state=lib.state(p)
     rows=[{k:f[k] for k in ("id","parent","name","dir")} for f in state["files"] if not f["inTrash"] and not f["hidden"]]
-    nodes=[{k:n[k] for k in ("id","parent","title","status")} for n in state["nodes"]]
+    nodes=[{k:n[k] for k in ("id","parent","title","status","kind")} for n in state["nodes"]]
     visible={f["id"] for f in rows}
     return {"project":lib.project(p)["name"],"files":rows,"nodes":nodes,
-            "binds":[b for b in state["binds"] if b["f"] in visible],"edges":state["edges"]}
+            "binds":[b for b in state["binds"] if b["f"] in visible],"edges":state["edges"],"relations":state["relations"]}
 
 
 def ensure_node_folders(lib,p,ids):
@@ -175,7 +175,7 @@ def validate(ctx,plan):
             label=title+(" ← "+cleaned[parent]["title"] if parent is not None else "")
             if f:
                 label+=" · "+files[f]["name"]
-            cleaned.append(dict(type="node",title=title,parent=parent,file=f,label=label))
+            cleaned.append(dict(type="node",title=title,parent=parent,file=f,label=label,kind="idea" if a.get("kind")=="idea" else "task"))
         else:
             raise ValueError("当前版本不支持该操作。")
     return {"reply":plan["reply"][:8000],"actions":cleaned,"revision":fingerprint(ctx)}
@@ -204,8 +204,8 @@ def plan(lib,p,prompt,attachments=(),scope=None,board=None):
     回答进度问题时 actions 为空。按思维导图调整目录或为节点建目录时，使用 {"type":"nodeFolder","node":"现有节点ID"}，程序自动复用已绑定目录、补齐父级并关联。仅处理用户指定范围。
     整理文件或目录用 move，file 是真实条目 ID，目标三选一：target 为已有目录 ID（null 为根目录），node 为节点 ID（自动补建其目录），folder 为根目录下的文件夹名称。
     改名用 {"type":"rename","file":"条目ID","name":"新名称"}，绑定用 {"type":"bind","node":"节点ID","file":"条目ID"}。参考 binds 及父子层级，避免重复操作。
-    按要求创建导图时使用 {"type":"node","title":"节点标题","parent":null,"file":null}。
-    parent 可为更早的 action 的零基索引，file 可为清单中的真实文件或目录 ID。最多300个操作。"""
+    按要求创建导图时使用 {"type":"node","title":"节点标题","kind":"idea","parent":null,"file":null}。
+    kind 为 idea 表示想法，明确的任务用 task。parent 仅表示层级，edges 表示前置依赖，relations 表示自由关系。parent 可为更早的 action 的零基索引，file 可为清单中的真实文件或目录 ID。最多300个操作。"""
     schema+=' 生成流程图时只输出一个操作 {"type":"flow","action":"create","name":"流程图名称","steps":[{"title":"设计","kind":"rectangle"},{"title":"是否合格","kind":"diamond"}],"links":[[0,1],[1,0]]}。kind 可为 rectangle、ellipse、diamond，引用已有任务可在步骤中提供 node 为现有ID。箭头为零基索引对。明确要求往当前画板追加或整理时分别用 append 或 arrange，并带上当前画板 id 和 rev。arrange 不需要 steps。'
     schema+=" 涉及附件的事实请在 reply 中标注 [1] 等引用序号，并输出 citations 数组。每项含 doc（附件ID）、quote（不超过300字的逐字原文）。一条引用只对应一段连续原文。没有依据时明确说明。"
     if scope:
@@ -297,5 +297,5 @@ def apply(lib,p,proposal):
             lib.relocate(p,a["file"],"move",roots[name.casefold()])
         else:
             parent=nodes.get(a["parent"])
-            nodes[i]=make_node(lib,p,a["title"],*positions[i],parent,a["file"])
+            nodes[i]=make_node(lib,p,a["title"],*positions[i],parent,a["file"],a.get("kind","task"))
 

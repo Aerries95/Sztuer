@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(channel="msedge",headless=True)
             page=browser.new_page(viewport={"width":1440,"height":860})
+            page.set_default_timeout(6500)
             errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.goto(server.origin+"/"+app.TOKEN+"/")
@@ -89,10 +90,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator(".node").count()==5
             edge=page.locator("#board .wire path").first
             edge.dispatch_event("contextmenu",{"clientX":500,"clientY":300})
-            page.get_by_role("menuitem",name="断开连线").click()
-            page.locator("#board .wire path").nth(3).wait_for(state="detached")
+            page.get_by_role("menuitem",name="解除父级").click()
+            page.locator('#board .wire path[data-type="branch"]').nth(3).wait_for(state="detached")
+            assert page.locator('#board .wire path[data-type="dependency"]').count()==1
             page.keyboard.press("Control+z")
-            page.locator("#board .wire path").nth(3).wait_for(state="attached")
+            page.locator('#board .wire path[data-type="branch"]').nth(3).wait_for(state="attached")
             middle=page.locator(".node").filter(has_text="海岸主视觉").bounding_box()
             lower=page.locator(".node").filter(has_text="色彩研究").bounding_box()
             def marquee():
@@ -162,6 +164,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator(".node-shortcuts").wait_for(state="detached")
             page.keyboard.press("Control+z")
             page.locator('.node strong').filter(has_text="视觉素材").wait_for(state="detached")
+            page.locator("#linkMode").select_option("dependency")
             left=page.locator(".node").first.locator(".port.right")
             right=page.locator(".node").last.locator(".port.left")
             left.hover()
@@ -253,6 +256,8 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator("button[type=submit]").click()
             page.locator(".board-empty").wait_for()
             page.locator('#heading [data-act="newNode"]').click()
+            page.locator("#mindInput").fill("初始想法")
+            page.locator("#mindInput").press("Enter")
             page.locator('[data-edit-node="title"]').dblclick()
             title=page.get_by_role("textbox",name="节点名称")
             title.fill("开始")

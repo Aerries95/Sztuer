@@ -3,12 +3,11 @@ import uuid
 import colorsys
 import hashlib
 from sztuer_core import compute
-from graphlib import CycleError, TopologicalSorter
+import mind
 
 
 def project_progress(nodes):
-    parents={n["parent"] for n in nodes if n["parent"]}
-    tasks=[n["status"] for n in nodes if n["id"] not in parents]
+    tasks=[n["status"] for n in nodes if n.get("kind","task")=="task" and not n.get("summary")]
     remaining=set(tasks)-{"完成"}
     if not tasks or set(tasks)=={"待开始"}:
         status="待开始"
@@ -32,8 +31,10 @@ def with_wire_colors(nodes):
     return nodes
 
 
-def make_node(lib,p,title,x,y,parent=None,f=None):
+def make_node(lib,p,title,x,y,parent=None,f=None,kind="task"):
     n = lib.edit_node(p,dict(title=title,status="待开始",x=x,y=y,parent=parent))
+    with lib.db:
+        lib.db.execute("update nodes set kind=? where id=?",(kind,n))
     if f:
         lib.bind(p,n,f)
     return n
@@ -42,7 +43,7 @@ def make_node(lib,p,title,x,y,parent=None,f=None):
 def file_point(lib,p,f,x,y):
     item=lib.file(p,f)
     lib.path(p,f)
-    n=make_node(lib,p,item["name"],x,y,f=f)
+    n=make_node(lib,p,item["name"],x,y,f=f,kind="idea")
     if not item["dir"]:
         with lib.db:
             lib.db.execute("update nodes set preview_file=? where id=?",(f,n))
@@ -50,28 +51,9 @@ def file_point(lib,p,f,x,y):
 
 
 def connect(lib,p,src,dst,remove=False,flow=False):
-    lib.node(p,src)
-    target=lib.node(p,dst)
-    if src==dst:
-        raise ValueError("请选择两个不同的节点。")
+    from mind import dependency
     with lib.db:
-        if remove:
-            lib.db.execute("delete from edges where p=? and src=? and dst=?",(p,src,dst))
-            if target["parent"]==src:
-                lib.db.execute("update nodes set parent=null where id=?",(dst,))
-        elif target["parent"]!=src:
-            cycle=lib.db.execute("""with recursive links(a,b) as (
-                select parent,id from nodes where p=? and parent is not null
-                union select src,dst from edges where p=?
-            ), reachable(id) as (select ? union select b from links join reachable on a=id)
-            select 1 from reachable where id=?""",(p,p,dst,src)).fetchone()
-            if cycle:
-                raise ValueError("这条连线会形成循环依赖。")
-            if not target["parent"] and not flow:
-                lib.db.execute("update nodes set parent=? where id=?",(src,dst))
-                lib.db.execute("delete from edges where p=? and src=? and dst=?",(p,src,dst))
-            else:
-                lib.db.execute("insert or ignore into edges values(?,?,?)",(p,src,dst))
+        dependency(lib,p,src,dst,remove)
 
 
 def balanced_positions(parents,origin):
@@ -86,35 +68,8 @@ def directory_node_id(p,f):
 
 
 def arrange_canvas(lib,p,aspect=1.7):
-    nodes=lib.rows("select id,parent,x,y,locked from nodes where p=? order by rowid",(p,))
-    if not nodes:
-        return
-    parents={n["id"]:n["parent"] for n in nodes}
-    incoming={i:[] for i in parents}
-    for i,parent in parents.items():
-        if parent in parents:
-            incoming[i].append(parent)
-    for src,dst in lib.db.execute("select src,dst from edges where p=? order by rowid",(p,)):
-        if src in parents and dst in parents and src not in incoming[dst]:
-            incoming[dst].append(src)
-    # Legacy graphs may have dependency cycles. Ignore only a cycle edge for positioning.
-    while True:
-        try:
-            order=list(TopologicalSorter(incoming).static_order())
-            break
-        except CycleError as error:
-            cycle=error.args[1]
-            src,dst=next(((a,b) for a,b in zip(cycle,cycle[1:]) if parents[b]!=a),(cycle[0],cycle[1]))
-            incoming[dst].remove(src)
-    indexes = {key: i for i, key in enumerate(order)}
-    fixed = {n["id"]: (n["x"], n["y"]) for n in nodes if n["locked"]}
-    inputs = [(indexes.get(parents[key]), [indexes[src] for src in incoming[key]], fixed.get(key))
-              for key in order]
-    coords = compute("arrange", float(aspect), inputs)
-    positions = {key: tuple(point) for key, point in zip(order, coords, strict=True)}
     with lib.db:
-        lib.db.executemany("update nodes set x=?,y=? where p=? and id=?",
-            [(*positions[n["id"]],p,n["id"]) for n in nodes if positions[n["id"]]!=(n["x"],n["y"])])
+        mind.arrange(lib,p,True)
 
 
 def directory_map(lib,p,include_hidden=False):
@@ -138,8 +93,8 @@ def directory_map(lib,p,include_hidden=False):
             if old["id"].startswith("dir-") and old["id"] not in wanted:
                 lib.db.execute("update nodes set parent=null where parent=?",(old["id"],))
                 lib.db.execute("delete from nodes where id=?",(old["id"],))
-        lib.db.executemany("""insert into nodes(id,p,parent,title,status,x,y,note) values(?,?,?,?,?,?,?,?) on conflict(id) do update set
-            parent=excluded.parent,title=excluded.title,x=excluded.x,y=excluded.y""",entries)
+        lib.db.executemany("""insert into nodes(id,p,parent,title,status,x,y,note,kind) values(?,?,?,?,?,?,?,?,'idea') on conflict(id) do update set
+            parent=excluded.parent,title=excluded.title,reassigned=0,manual=0,x=case when locked then x else excluded.x end,y=case when locked then y else excluded.y end""",entries)
         lib.db.execute("delete from binds where (n,f) in (select n,f from directory_binds where p=?)",(p,))
         lib.db.execute("delete from directory_binds where p=?",(p,))
         for f in files:

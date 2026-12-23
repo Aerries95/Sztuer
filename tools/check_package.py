@@ -12,7 +12,7 @@ for asset in (
     "native/bin/Microsoft.Web.WebView2.Wpf.dll", "native/bin/WebView2Loader.dll",
     "ui/Xiaolai.ttf", "ui/hand.css", "ui/editor/ink.js", "ui/Sketchpop-Bold.woff2",
     "ui/KevinSans-Regular.woff2", "ui/KevinSans-Bold.woff2", "ui/sztuer.ico",
-    "ui/index.html", "ui/editor/main.js", "ui/editor/main.css", "ui/flow.js",
+    "ui/mind.js", "ui/mind.css", "ui/index.html", "ui/editor/main.js", "ui/editor/main.css", "ui/flow.js",
 ):
     if asset not in files or not archive.extract(files[asset]):
         raise SystemExit(f"Missing resource: {asset}")

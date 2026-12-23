@@ -36,15 +36,15 @@ const textFile=f=>/\.(txt|md|csv|log|json|js|ts|jsx|tsx|css|py|rs|html?|xml|yaml
 const bytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
 const parent=()=>sel?.kind==="f"?(file(sel.id).dir?sel.id:file(sel.id).parent):null;
 function toast(message){$("toast").textContent=message;$("toast").className="show";clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").className="",3500)}
-async function api(op,args={}){if(flow.active()&&["create","state","deleteProject","restoreProject","backup","undo","rollback","applyPlan"].includes(op))await flow.flush();const r=await fetch("api",{method:"POST",headers:{"Content-Type":"application/json","X-Atlas":"desktop"},body:JSON.stringify({p:data?.p,op,...args})});const v=await r.json();if(!r.ok)throw Error(v);return v}
-async function change(op,args={},message){const graphOnly=["arrangeCanvas","pin","node","nodeText","moveNodes","dropNode","deleteNode","deleteNodes","connect","disconnect","bind","unbind","directoryMap"].includes(op);
+async function api(op,args={}){if(flow.active()&&["create","state","deleteProject","restoreProject","backup","undo","redo","rollback","applyPlan"].includes(op))await flow.flush();const r=await fetch("api",{method:"POST",headers:{"Content-Type":"application/json","X-Atlas":"desktop"},body:JSON.stringify({p:data?.p,op,...args})});const v=await r.json();if(!r.ok)throw Error(v);return v}
+async function change(op,args={},message){const graphOnly=["mind","arrangeCanvas","pin","node","nodeText","moveNodes","dropNode","deleteNode","deleteNodes","connect","disconnect","bind","unbind","directoryMap"].includes(op);
  const result=await api(op,{...args,graphOnly});
- if(result.graphOnly){Object.assign(data,{progress:result.progress,nodes:result.nodes,binds:result.binds,shortcuts:result.shortcuts,edges:result.edges,undo:result.undo});
+ if(result.graphOnly){const old=data.nodes;Object.assign(data,{relations:result.relations,layouts:result.layouts,redo:result.redo,progress:result.progress,nodes:result.nodes,binds:result.binds,shortcuts:result.shortcuts,edges:result.edges,undo:result.undo});
   if(sel?.kind==="n"&&!node(sel.id))sel=null;
   for(const id of selectedNodes)if(!node(id))selectedNodes.delete(id);
-  draw();inspect();syncPanels();updateGraphChrome();flow.sync();if(message)toast(message);return
+  draw();inspect();syncPanels();updateGraphChrome();flow.sync();animateMind(old);if(message)toast(message);return result.selected
  }
- data=result;if(sel?.kind==="f"&&(!file(sel.id)||!visible(file(sel.id))))sel=null;if(sel?.kind==="n"&&!node(sel.id))sel=null;if(op==="undo"||op==="rollback"){selectedNodes.clear();if(sel?.kind==="n")sel=null}else{for(const id of selectedNodes)if(!node(id))selectedNodes.delete(id)}render();if(op==="undo"||op==="rollback")await flow.refresh();if(message)toast(message)}
+ data=result;if(sel?.kind==="f"&&(!file(sel.id)||!visible(file(sel.id))))sel=null;if(sel?.kind==="n"&&!node(sel.id))sel=null;if(op==="undo"||op==="redo"||op==="rollback"){selectedNodes.clear();if(sel?.kind==="n")sel=null}else{for(const id of selectedNodes)if(!node(id))selectedNodes.delete(id)}render();if(op==="undo"||op==="redo"||op==="rollback")await flow.refresh();if(message)toast(message)}
 function showDialog(title,html,submit,confirm="确定"){if($("modal").open)$("modal").close();modalAction=submit;$("modal").innerHTML=`<form id="form"><div class="row between"><h2>${esc(title)}</h2>${btn("closeModal","x","关闭")}</div><div class="modalbody">${html}</div>${submit?`<div class="dialogactions">${btn("closeModal","","取消","outline")}<button class="primary" type="submit">${esc(confirm)}</button></div>`:""}</form>`;$("modal").showModal();$("modal").querySelector("input,textarea")?.focus()}
 function field(label,html){return `<label class="field">${label}${html}</label>`}
 function promptName(title,initial,fn){showDialog(title,field("名称",`<input id="name" required maxlength="150" value="${esc(initial)}">`),()=>fn($("name").value.trim()))}
@@ -73,6 +73,7 @@ function syncPanels(){
 let visibleFileCount=0,projectPreview=[];
 function progressText(){
  const {status,done,total}=data.progress;
+ if(!total)return "暂无任务";
  return `${status} · 已完成 ${done}/${total} 项任务`;
 }
 function updateGraphChrome(){
@@ -96,7 +97,7 @@ function render(){
  window.chrome?.webview?.postMessage("project:"+project().name);window.chrome?.webview?.postMessage(document.body.classList.contains("dark")?"theme:dark":"theme:light");
  $("sidebar").innerHTML=`${btn("sidebar","panel-left-close","收纳文件树","ib tree-collapse")}${projectCard({...project(),count:shown.length,preview:shown.slice(0,3)},true)}<div class="side-title">项目文件 <span class="spacer"></span>${btn("newFile","file-plus-2","新建文件")}${btn("folder","folder-plus","新建文件夹")}${btn("importMenu","upload","导入文件或文件夹")}${btn("refresh","rotate-ccw","刷新文件")}</div><div class="drop-root" data-root>项目根目录</div><div class="tree">${tree(null,0)||'<div class="empty">项目目录为空</div>'}</div><div class="side-bottom">${btn("hidden",hidden?"eye":"eye-off",hidden?"已显示隐藏项":"显示隐藏项",hidden?"active":"side") }<button data-act="recycle">${icon("trash-2")}回收站<b>${data.files.filter(f=>f.trash).length}</b></button></div>`;
  $("heading").innerHTML=`<div><h1>流程画布</h1><div class="summary">${progressText()}</div></div><button class="newnode" data-act="newNode" aria-label="新建节点" title="新建节点">${icon("plus")}<span>新建节点</span></button>`;
- $("tools").innerHTML=`<div class="floating glass">${btn("pointer","mouse-pointer-2","选择节点 · 拖动空白处框选","ib "+(!panMode?"active":""))}${btn("hand","hand","平移画布","ib "+(panMode?"active":""))}<i class="vsep"></i>${btn("minus","minus","缩小")}<span class="scale"></span>${btn("plus","plus","放大")}<i class="vsep"></i>${btn("arrangeCanvas","list-tree","自动整理导图","ib",data.nodes.length?"":"disabled")}${btn("directoryMap","folder-tree","按目录生成导图")}${btn("copyGraphPng","files","复制导图到剪贴板")}${btn("graphPng","image","导出完整导图为 PNG")}${btn("fit","scan","适应画布")}</div>`;
+ $("tools").innerHTML=`<div class="floating glass">${btn("pointer","mouse-pointer-2","选择节点 · 拖动空白处框选","ib "+(!panMode?"active":""))}${btn("hand","hand","平移画布","ib "+(panMode?"active":""))}<i class="vsep"></i>${btn("minus","minus","缩小")}<span class="scale"></span>${btn("plus","plus","放大")}<i class="vsep"></i>${mind.tools()}${btn("arrangeCanvas","list-tree","自动整理导图","ib",data.nodes.length?"":"disabled")}${btn("directoryMap","folder-tree","按目录生成导图")}${btn("copyGraphPng","files","复制导图到剪贴板")}${btn("graphPng","image","导出完整导图为 PNG")}${btn("fit","scan","适应画布")}</div>`;
  $("sidebar").querySelector(".side-bottom").insertAdjacentHTML("afterbegin",btn("inbox","files","未关联文件","side")+btn("impacts","workflow","文件变更影响","side"));
  const count=impactRows().length;
  $("sidebar").querySelector(".side-bottom").insertAdjacentHTML("afterbegin",btn("timeline","workflow","项目时间线","side"));
@@ -245,11 +246,31 @@ function visibleGraph(){
  }
  return data.nodes.filter(n=>!blocked.has(n.id)&&(!branch||branch.has(n.id)))
 }
-function relations(){
- return data.nodes.filter(n=>n.parent).map(n=>({src:n.parent,dst:n.id})).concat(data.edges||[])
-}
-function predecessors(id){
- return [...new Set(relations().filter(e=>e.dst===id).map(e=>e.src))].map(node).filter(Boolean)
+const mind=window.mindView({$,esc,btn,field,opts,node,state:()=>data,change,showDialog,toast})
+function animateMind(old){
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches||data.nodes.length>350)return
+ const before=new Map(old.map(n=>[n.id,n]))
+ const moving=[]
+ for(const card of $("board").querySelectorAll("[data-node]")){
+  const id=card.dataset.node,n=node(id),start=before.get(id)
+  if(!start){card.animate([{opacity:0,scale:.85},{opacity:1,scale:1}],{duration:190});continue}
+  if(n.x!==start.x||n.y!==start.y)moving.push({card,n,start})
+ }
+ if(!moving.length)return
+ const svg=$("board").querySelector(".wire"),time=performance.now()
+ function tick(now){
+  if(!svg.isConnected||drag)return
+  const t=Math.max(0,1-(now-time)/210)**3
+  const temp=new Map()
+  for(const {card,n,start} of moving){
+   const dx=(start.x-n.x)*t,dy=(start.y-n.y)*t
+   card.style.translate=t?dx+"px "+dy+"px":""
+   temp.set(n.id,{...n,x:n.x+dx,y:n.y+dy})
+  }
+  svg.innerHTML=edges(visibleGraph().map(n=>temp.get(n.id)||n))
+  if(t)requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick)
 }
 function coordinates(){let ns=visibleGraph();if(!ns.length)return [0,0,600,350];return [Math.min(...ns.map(n=>n.x)),Math.min(...ns.map(n=>n.y)),Math.max(...ns.map(n=>n.x+211)),Math.max(...ns.map(n=>n.y+180))]}
 function fit(){const [x,y,r,b]=coordinates(),w=$("board").clientWidth,h=$("board").clientHeight;
@@ -274,15 +295,7 @@ function wirePath(source,target,nodes,branched){
  const bend=ex<x?Math.min(32,(x-ex)/2):Math.max(20,(ex-x)*.52);
  return `M${x},${y} C${x+bend},${y} ${ex-bend},${ey} ${ex},${ey}`;
 }
-function edges(nodes=visibleGraph()){
- const visible=new Map(nodes.map(n=>[n.id,n]));
- const links=relations().filter(({src,dst})=>visible.has(src)&&visible.has(dst));
- const spanning=new Set(links.filter(({src,dst})=>visible.get(dst).x-visible.get(src).x>422).map(e=>e.src));
- return links.map(({src,dst})=>{
-  const start=visible.get(src),end=visible.get(dst);
-  return `<path data-src="${src}" data-dst="${dst}" style="stroke:${start.wire_color}" stroke-linejoin="round" d="${window.ink.cord(wirePath(start,end,nodes,spanning.has(src)),src+dst)}"/>`;
- }).join("");
-}
+function edges(nodes=visibleGraph()){return mind.wires(nodes,wirePath)}
 function previewBody(f){
  if(textFile(f))return `<pre class="point-text" data-excerpt="${f.id}"></pre>`;
  return `<button class="item" data-openf="${f.id}">${icon(fileIcon(f))}<span>查看文件</span></button>`
@@ -296,7 +309,7 @@ function shortcutButtons(n){
  }).join("");
  return items?`<div class="node-shortcuts">${items}</div>`:""
 }
-function nodeCard(n){const links=related(n),preview=directLinks(n).find(f=>f.id===n.preview_file),img=preview?(isImage(preview)?preview:null):links.find(isImage);return `<div class="node tone${states.indexOf(n.status)} ${selectedNodes.has(n.id)?"chosen":""} ${img?"with-art":""} ${preview?"preview-point":""} ${!n.parent?"root":""} ${!data.nodes.some(c=>c.parent===n.id)?"leaf":""}" data-node="${n.id}" role="button" aria-pressed="${selectedNodes.has(n.id)}" tabindex="0" style="left:${n.x}px;top:${n.y}px">${window.ink.paper(n.id,!!(img||preview))}${img?`<img draggable="false" src="${media(img)}" alt="${esc(img.name)}">`:preview?previewBody(preview):""}<button class="port left" data-port="left" aria-label="输入连接点"></button><button class="port right" data-port="right" aria-label="输出连接点"></button><span class="status">${preview?"文件预览":esc(n.status)}</span><strong class="truncate" title="${esc(n.title)}">${esc(n.title)}</strong><small>${icon("link-2")}${links.length} 个关联项</small>${data.nodes.some(c=>c.parent===n.id)?btn("foldNode",foldedNodes.has(n.id)?"chevron-right":"chevron-down",foldedNodes.has(n.id)?"展开分支":"折叠分支","ib branch-toggle",`data-id="${n.id}" aria-expanded="${!foldedNodes.has(n.id)}"`):""}${shortcutButtons(n)}</div>`}
+function nodeCard(n){const links=related(n),preview=directLinks(n).find(f=>f.id===n.preview_file),img=preview?(isImage(preview)?preview:null):links.find(isImage);return `<div class="node ${n.kind} tone${states.indexOf(n.status)} ${selectedNodes.has(n.id)?"chosen":""} ${img?"with-art":""} ${preview?"preview-point":""} ${!n.parent?"root":""} ${!data.nodes.some(c=>c.parent===n.id)?"leaf":""}" data-node="${n.id}" role="button" aria-pressed="${selectedNodes.has(n.id)}" tabindex="0" style="left:${n.x}px;top:${n.y}px">${window.ink.paper(n.id,!!(img||preview))}${img?`<img draggable="false" src="${media(img)}" alt="${esc(img.name)}">`:preview?previewBody(preview):""}<button class="port left" data-port="left" aria-label="输入连接点"></button><button class="port right" data-port="right" aria-label="输出连接点"></button><span class="status">${preview?"文件预览":n.kind==="idea"?"想法":esc(n.status)}</span><strong class="truncate" title="${esc(n.title)}">${esc(n.title)}</strong><small>${icon("link-2")}${links.length} 个关联项</small>${data.nodes.some(c=>c.parent===n.id)?btn("foldNode",foldedNodes.has(n.id)?"chevron-right":"chevron-down",foldedNodes.has(n.id)?"展开分支":"折叠分支","ib branch-toggle",`data-id="${n.id}" aria-expanded="${!foldedNodes.has(n.id)}"`):""}${shortcutButtons(n)}</div>`}
 function loadExcerpts(root){
  for(const pre of root.querySelectorAll("[data-excerpt]")){
   api("text",{f:pre.dataset.excerpt}).then(t=>{pre.textContent=t.slice(0,700)}).catch(()=>{pre.textContent="无法读取预览"})
@@ -340,16 +353,12 @@ function linkedRow(n,f,direct){
  }
  return html
 }
-async function quickNode(parent,point){
- const board=$("board");
- let x=parent?parent.x+284:Math.round((board.clientWidth*.4-tx)/zoom-105);
- let y=parent?parent.y:Math.round((board.clientHeight*.5-ty)/zoom-62);
- if(point){x=point.x;y=point.y}
- else while(data.nodes.some(n=>Math.abs(n.x-x)<220&&Math.abs(n.y-y)<180))y+=215;
- const before=new Set(data.nodes.map(n=>n.id));
- await change("node",{title:"新节点",parent:parent?.id||null,note:"",status:states[0],x,y});
- const created=data.nodes.find(n=>!before.has(n.id));
- if(created)openNode(created.id,!point)
+async function quickNode(parent,point,after){
+ const board=$("board")
+ let x=point?.x??(parent?parent.x+280:Math.round((board.clientWidth*.4-tx)/zoom-105))
+ let y=point?.y??(parent?parent.y:Math.round((board.clientHeight*.5-ty)/zoom-62))
+ if(!point)while(data.nodes.some(n=>Math.abs(n.x-x)<220&&Math.abs(n.y-y)<180))y+=210
+ return mindInput({x,y,parent:parent?.id||null,after,manual:!!point})
 }
 function startFile(){
  const pid=parent();
@@ -413,8 +422,8 @@ function inspect(){
  const el=$("inspector");el.hidden=!sel;if(!sel){el.innerHTML="";return}
  const nodeView=sel.kind==="n";let html=`<div class="row between muted"><span>${nodeView?"流程节点":"文件详情"}</span><div class="row">${btn("detailFold","minus","收纳详情")}${btn("dismiss","x","关闭详情")}</div></div>`;
  if(nodeView){const n=node(sel.id),links=related(n);
- html+=`<h2 class="detailtitle" data-edit-node="title" title="双击编辑名称">${esc(n.title)}</h2>${statusGroup(n.status,"status")}<div class="section">节点说明</div><p data-edit-node="note" title="双击编辑说明">${esc(n.note)||"暂无说明"}</p><div class="row between section">关联文件${btn("bindMenu","plus","绑定文件")}</div>${links.map(f=>linkedRow(n.id,f,true)).join("")||'<p class="empty">暂无关联文件</p>'}<div class="section">流程关系</div>${predecessors(n.id).map(p=>`<div class="row between"><span>前置节点 · ${esc(p.title)}</span>${btn("disconnect","x","断开连线","ib",`data-src="${p.id}" data-dst="${n.id}"`)}</div>`).join("")||'<p class="muted">前置节点 · 无</p>'}<div class="row wrap section">${btn("editNode","pencil","编辑节点","outline")}${btn("child","git-branch","添加后续节点","outline")}${btn("deleteNode","trash-2","删除节点","danger")}</div>`;
- html+=nodeRecords(n);
+ html+=`<h2 class="detailtitle" data-edit-node="title" title="双击编辑名称">${esc(n.title)}</h2>${mind.typePanel(n)}${n.kind==="task"?statusGroup(n.status,"status"):""}<div class="section">节点说明</div><p data-edit-node="note" title="双击编辑说明">${esc(n.note)||"暂无说明"}</p><div class="row between section">关联文件${btn("bindMenu","plus","绑定文件")}</div>${links.map(f=>linkedRow(n.id,f,true)).join("")||'<p class="empty">暂无关联文件</p>'}${mind.links(n)}<div class="row wrap section">${btn("editNode","pencil","编辑节点","outline")}${btn("child","git-branch","添加后续节点","outline")}${btn("deleteNode","trash-2","删除节点","danger")}</div>`;
+ if(n.kind==="task")html+=nodeRecords(n);
  }else{const f=file(sel.id);const links=data.binds.filter(b=>b.f===f.id).map(b=>node(b.n));
  html+=`<h2 class="detailtitle">${esc(f.name)}</h2><small>${esc(filePath(f))} ${f.dir?"":" · "+bytes(f.size)}</small><div class="section">预览</div>`;
  if(f.dir)html+=`<div class="muted">${data.files.filter(c=>c.parent===f.id&&visible(c)).length} 个直接子项</div>`;
@@ -430,10 +439,10 @@ function inspect(){
 }
 function selectProject(s){flow.reset();if(chatProject!==s.p){closeAssistant();assistantSession++;chatProject=null}focusId=null;previousView=null;data=s;foldedNodes=new Set(JSON.parse(localStorage.getItem("fold:"+s.p)||"[]"));selectedNodes.clear();sel=null;expanded=new Set(data.files.filter(f=>f.dir&&!f.parent).map(f=>f.id));render();fit()}
 function editNode(existing,predecessor){const list=[["","无"],...data.nodes.filter(n=>n.id!==existing?.id).map(n=>[n.id,n.title])];
- showDialog(existing?"编辑节点":"新建节点",field("节点名称",`<input id="title" required maxlength="100" value="${esc(existing?.title)}">`)+field("前置节点",`<select id="pred">${opts(list,existing?.parent||predecessor)}</select>`)+statusGroup(existing?.status||states[0],"ns")+field("说明",`<textarea id="nn">${esc(existing?.note)}</textarea>`),async()=>{
+ showDialog(existing?"编辑节点":"新建节点",field("节点名称",`<input id="title" required maxlength="100" value="${esc(existing?.title)}">`)+field("父级分支",`<select id="pred">${opts(list,existing?.parent||predecessor)}</select>`)+(existing?.kind==="idea"?"":statusGroup(existing?.status||states[0],"ns"))+field("说明",`<textarea id="nn">${esc(existing?.note)}</textarea>`),async()=>{
  const p=node($("pred").value);let x=existing?.x??(p?p.x+284:0),y=existing?.y??(p?p.y:0);
  if(!existing)while(data.nodes.some(n=>Math.abs(n.x-x)<220&&Math.abs(n.y-y)<180))y+=215;
- await change("node",{id:existing?.id,title:$("title").value,parent:p?.id||null,status:$("ns").dataset.value,note:$("nn").value,x,y});if(!existing)fit()
+ await change("node",{id:existing?.id,title:$("title").value,parent:p?.id||null,status:$("ns")?.dataset.value||existing?.status||states[0],note:$("nn").value,x,y});if(!existing)fit()
  })}
 function search(){showDialog("搜索项目",`<input id="query" placeholder="文件名、备注或节点文字"><div id="results" class="scroll"></div>`);const results=()=>{const q=$("query").value.trim().toLowerCase();const hits=[...data.files.filter(f=>visible(f)&&(f.name+" "+f.note).toLowerCase().includes(q)).map(f=>[f.name,filePath(f),"openf",f.id,fileIcon(f)]),...data.nodes.filter(n=>(n.title+" "+n.note).toLowerCase().includes(q)).map(n=>[n.title,"流程节点","openn",n.id,"network"])];$("results").innerHTML=hits.map(([label,sub,key,id,g])=>`<button class="item" data-${key}="${id}" title="${esc(sub)}">${icon(g)}<span class="truncate">${esc(label)}</span></button>`).join("")||'<p class="empty">没有匹配项</p>'};$("query").oninput=results;results()}
 function statusGroup(value,id){
@@ -592,6 +601,11 @@ async function viewsDialog(){showDialog("已存视角",(await savedViews()).map(
 async function action(a,el){
  const f=sel?.kind==="f"?file(sel.id):null,n=sel?.kind==="n"?node(sel.id):null;
  switch(a){
+ case "convertMind":await mind.convert(n);break;
+ case "countMind":await change("mind",{action:"convert",n:n.id,kind:"task",summary:!n.summary});break;
+ case "detachMind":await change("mind",{action:"parent",n:n.id,parent:null});break;
+ case "editRelation":mind.annotate(el.dataset.src,el.dataset.dst);break;
+ case "removeMind":await change("mind",{action:el.dataset.type,src:el.dataset.src,dst:el.dataset.dst,remove:true});break;
  case "timeline":await openTimeline();break;
  case "sourceFile":{const f=file(el.dataset.id);openFile(f.id);const pdf=$("inspector").querySelector(".pdfpreview");if(pdf)pdf.src=media(f)+"#page="+Number(el.dataset.page);else await api("openFile",{f:f.id});break}
  case "saveView":promptName("保存当前视角","",async name=>{const views=(await savedViews()).filter(v=>v.name!==name);views.push({name,...viewState()});await storeViews(views);$("modal").close()});break;
@@ -617,7 +631,13 @@ async function action(a,el){
   const board=$("board"),aspect=Math.max(1,board.clientWidth-75)/Math.max(1,board.clientHeight-200);
   await change("arrangeCanvas",{aspect},"导图已整理");fit()
  }break;
- case "directoryMap":await change("directoryMap",{},"目录导图已生成");fit();break;
+ case "directoryMap":{
+  const apply=async()=>{await change("directoryMap",{},"目录导图已生成");fit()}
+  const changed=data.nodes.filter(n=>n.id.startsWith("dir-")&&(n.manual||n.reassigned))
+  if(changed.length)showDialog("重新生成目录分支","将按目录重排这些手动移动的节点："+changed.map(n=>esc(n.title)).join("、"),apply,"重新生成")
+  else await apply()
+  break
+ }
  case "foldNode":{
   const id=el.dataset.id;
   if(foldedNodes.has(id))foldedNodes.delete(id);else foldedNodes.add(id);
@@ -709,7 +729,7 @@ async function action(a,el){
  case "newNode":await quickNode(null);break;
  case "editNode":editNode(n,null);break;
  case "child":await quickNode(n);break;
- case "deleteNode":showDialog("删除节点",`删除「${esc(n.title)}」？其后续节点会连接到原前置节点。`,()=>change("deleteNode",{n:n.id}),"删除");break;
+ case "deleteNode":showDialog("删除节点",`删除「${esc(n.title)}」？子分支将移到原父级。`,()=>change("deleteNode",{n:n.id}),"删除");break;
  case "dismiss":selectedNodes.clear();sel=null;render();break;
  case "pointer":case "hand":panMode=a==="hand";render();break;
  case "plus":scale(1.16);break;case "minus":scale(1/1.16);break;case "fit":fit();break;
@@ -746,7 +766,7 @@ function paintSelection(){
 function positionGroup(d,dx,dy){
  for(const {item,el,x,y} of d.positions){
   item.x=x+dx;item.y=y+dy;
-  el.style.left=item.x+"px";el.style.top=item.y+"px"
+  if(el){el.style.left=item.x+"px";el.style.top=item.y+"px"}
  }
  $("board").querySelector(".wire").innerHTML=edges()
 }
@@ -758,15 +778,27 @@ function cancelBoardDrag(){
  selectedNodes=d.previous;sel=d.inspected;render()
 }
 $("board").onpointerdown=e=>{
- if(drag||e.button>1||e.target.closest("button"))return;
+ if(drag||e.button>1||e.target.closest("button,input"))return;
+ for(const el of $("board").querySelectorAll(".node"))el.style.translate=""
  const card=e.target.closest("[data-node]"),id=card?.dataset.node;
  const mode=panMode||e.button===1?"pan":card?"move":"marquee";
  drag={mode,id:e.pointerId,x:e.clientX,y:e.clientY,tx,ty,previous:new Set(selectedNodes),inspected:sel,moved:false,add:e.shiftKey};
  if(mode==="move"){
-  const ids=selectedNodes.has(id)?selectedNodes:new Set([id]);
-  drag.positions=[...$("board").querySelectorAll("[data-node]")].filter(el=>ids.has(el.dataset.node)).map(el=>{
-   const item=node(el.dataset.node);return {item,el,x:item.x,y:item.y}
-  })
+  const ids=selectedNodes.has(id)?new Set(selectedNodes):new Set([id])
+  drag.roots=new Set(ids)
+  if(ids.size===1){
+   drag.root=id
+   const children=new Map()
+   for(const n of data.nodes){
+    if(!children.has(n.parent))children.set(n.parent,[])
+    children.get(n.parent).push(n.id)
+   }
+   for(const key of ids)for(const child of children.get(key)||[])ids.add(child)
+  }
+  const cards=new Map([...$("board").querySelectorAll("[data-node]")].map(el=>[el.dataset.node,el]))
+  drag.candidates=[...cards.values()].filter(el=>!ids.has(el.dataset.node))
+  drag.positions=data.nodes.filter(n=>ids.has(n.id)&&!n.locked).map(item=>({item,el:cards.get(item.id),x:item.x,y:item.y}))
+  if(!drag.positions.length||node(id).locked)drag=null
  }
 };
 document.addEventListener("pointermove",e=>{
@@ -780,13 +812,24 @@ document.addEventListener("pointermove",e=>{
    d.cards=[...$("board").querySelectorAll("[data-node]")].map(el=>({id:el.dataset.node,rect:el.getBoundingClientRect()}));
    sel=null;inspect();syncPanels()
   }else if(d.mode==="move"){
-   selectedNodes=new Set(d.positions.map(i=>i.item.id));
+   selectedNodes=d.roots;
    if(!selectedNodes.has(sel?.id)){sel=null;inspect();syncPanels()}
    paintSelection()
   }
  }
  if(d.mode==="pan"){tx=d.tx+dx;ty=d.ty+dy;transform();return}
- if(d.mode==="move"){positionGroup(d,Math.round(dx/zoom),Math.round(dy/zoom));return}
+ if(d.mode==="move"){
+  positionGroup(d,Math.round(dx/zoom),Math.round(dy/zoom))
+  if(d.root){
+   d.target?.classList.remove("mind-target")
+   d.target=d.candidates.find(el=>{
+    const r=el.getBoundingClientRect()
+    return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom
+   })
+   d.target?.classList.add("mind-target")
+  }
+  return
+ }
  const board=$("board").getBoundingClientRect(),left=Math.min(e.clientX,d.x),right=Math.max(e.clientX,d.x);
  const top=Math.min(e.clientY,d.y),bottom=Math.max(e.clientY,d.y);
  Object.assign(d.box.style,{left:(left-board.left)+"px",top:(top-board.top)+"px",width:(right-left)+"px",height:(bottom-top)+"px"});
@@ -816,7 +859,7 @@ $("board").addEventListener("pointerup",async e=>{
  const end=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-port]");
  if(!end||end.dataset.port===start.side)return;
  const other=end.closest("[data-node]").dataset.node;
- try{await change("connect",{src:start.side==="right"?start.id:other,dst:start.side==="right"?other:start.id},"节点已连接")}catch(err){toast(err.message)}
+ try{await mind.connect(start.side==="right"?start.id:other,start.side==="right"?other:start.id)}catch(err){toast(err.message)}
 });
 document.addEventListener("pointerup",async e=>{
  const d=drag;if(!d||d.id!==e.pointerId)return;drag=null;
@@ -828,7 +871,13 @@ document.addEventListener("pointerup",async e=>{
  if(d.mode==="marquee"){d.box.remove();render()}
  if(d.mode==="move"){
   const positions=d.positions.map(({item})=>({id:item.id,x:item.x,y:item.y}));
-  try{await change("moveNodes",{positions})}catch(err){positionGroup(d,0,0);render();toast(err.message)}
+  try{
+   if(d.target){
+    const parent=d.target.dataset.node
+    foldedNodes.delete(parent)
+    await change("mind",{action:"parent",n:d.root,parent},"分支已移动")
+   }else await change("mind",{action:"move",positions})
+  }catch(err){positionGroup(d,0,0);render();toast(err.message)}
  }
 });
 function deleteSelection(){
@@ -921,8 +970,8 @@ document.addEventListener("contextmenu",e=>{
  e.preventDefault();closeMenu();if(!data)return;
  const t=e.target, input=t.closest("textarea,input:not([type=range])"),row=t.closest("[data-file]"),card=t.closest("[data-node]"),detail=t.closest("#inspector");
  let items=[];
- const wire=t.closest("#board .wire path[data-src]");
- if(wire){items=[["断开连线",()=>change("disconnect",{src:wire.dataset.src,dst:wire.dataset.dst},"连线已断开")]]}
+ const wire=t.closest("#board .wire [data-src]");
+ if(wire){items=mind.menu(wire.dataset)}
  else if(input){items=[["全选",()=>input.select()],["撤销输入",()=>{input.focus();document.execCommand("undo")}]]}
  else if($("modal").open){
   const restore=t.closest(".row")?.querySelector('[data-act="restore"]');
@@ -1019,10 +1068,81 @@ setInterval(async()=>{
   if(current!==data||info.revision===(data.chatgptRevision||0))return;
   const graph=await api("chatgptGraph",{graphOnly:true});
   if(current!==data)return;
-  Object.assign(data,{progress:graph.progress,nodes:graph.nodes,binds:graph.binds,shortcuts:graph.shortcuts,edges:graph.edges,undo:graph.undo,chatgptRevision:graph.revision});
+  Object.assign(data,{layouts:graph.layouts,relations:graph.relations,progress:graph.progress,nodes:graph.nodes,binds:graph.binds,shortcuts:graph.shortcuts,edges:graph.edges,undo:graph.undo,chatgptRevision:graph.revision});
   draw();inspect();updateGraphChrome();if(flow.active())await flow.refresh();else fit();toast("MCP 讨论已写入画板")
  }catch(err){/* Retry when the local service is available. */}finally{syncingChatGPT=false}
 },2500);
+function mindInput(args,existing){
+ if($("mindInput"))return
+ const input=document.createElement("input"),board=$("board"),box=board.getBoundingClientRect()
+ input.id="mindInput";input.maxLength=150;input.placeholder="写下想法…"
+ input.setAttribute("aria-label","想法标题")
+ input.value=existing?.title||""
+ input.style.left=Math.max(8,Math.min(board.clientWidth-230,tx+args.x*zoom))+"px"
+ input.style.top=Math.max(82,Math.min(board.clientHeight-116,ty+args.y*zoom+30))+"px"
+ board.append(input);input.focus();input.select()
+ let done=false
+ async function finish(cancel){
+  if(done)return
+  done=true
+  const title=input.value.trim()
+  input.remove()
+  if(cancel||!title||title===existing?.title)return
+  try{
+   if(existing)await change("nodeText",{n:existing.id,field:"title",value:title})
+   else{
+    if(args.parent)foldedNodes.delete(args.parent)
+    const id=await change("mind",{action:"add",...args,title})
+    if(id){
+     const card=$("board").querySelector('[data-node="'+id+'"]')
+     if(!card){focusId=null;openNode(id,true)}
+     else{
+      const n=node(id),w=board.clientWidth-330,h=board.clientHeight
+      openNode(id,tx+n.x*zoom<5||tx+(n.x+211)*zoom>w||ty+n.y*zoom<70||ty+(n.y+180)*zoom>h-75)
+     }
+     $("board").querySelector(".node.chosen")?.focus({preventScroll:true})
+    }
+   }
+  }catch(err){toast(err.message)}
+ }
+ input.onblur=()=>finish(false)
+ input.onkeydown=e=>{
+  e.stopPropagation()
+  if(e.isComposing||e.keyCode===229)return
+  if(["Enter","Escape"].includes(e.key)){e.preventDefault();finish(e.key==="Escape")}
+ }
+}
+document.addEventListener("change",async e=>{
+ if(e.target.id!=="mapDirection")return
+ try{await change("mind",{action:"layout",direction:e.target.value});fit()}
+ catch(err){toast(err.message);render()}
+})
+document.addEventListener("keydown",async e=>{
+ if(!data||flow.active()||drag||e.isComposing||e.keyCode===229||$("modal").open||!menu.hidden||e.target.closest("input,textarea,select,[contenteditable],#assistantDock"))return
+ const n=sel?.kind==="n"?node(sel.id):null
+ const mod=e.ctrlKey||e.metaKey
+ const key=e.key
+ let run
+ if(mod&&key.toLowerCase()==="y")run=()=>data.redo?.length?change("redo",{},"已重做"):toast("暂无可重做的导图操作")
+ else if(!n||selectedNodes.size!==1)return
+ else if(mod&&key.toLowerCase()==="d")run=async()=>openNode(await change("mind",{action:"copy",n:n.id}),true)
+ else if(mod||e.altKey)return
+ else if(key==="Tab")run=()=>e.shiftKey?(n.parent&&change("mind",{action:"parent",n:n.id,parent:node(n.parent).parent})):quickNode(n)
+ else if(key==="Enter")run=()=>quickNode(node(n.parent),null,n.id)
+ else if(key==="F2")run=()=>mindInput(n,n)
+ else if(key===" ")run=()=>action("foldNode",{dataset:{id:n.id}})
+ else if(key.startsWith("Arrow"))run=()=>{
+  const axis=key==="ArrowUp"||key==="ArrowDown"?"y":"x",other=axis==="x"?"y":"x"
+  const sign=key==="ArrowUp"||key==="ArrowLeft"?-1:1
+  const score=c=>Math.abs(c[axis]-n[axis])+2*Math.abs(c[other]-n[other])
+  const next=visibleGraph().filter(c=>(c[axis]-n[axis])*sign>0).sort((a,b)=>score(a)-score(b))[0]
+  if(next)openNode(next.id,true)
+ }
+ if(run){
+  e.preventDefault();e.stopImmediatePropagation()
+  try{await run()}catch(err){toast(err.message)}
+ }
+},true)
 const flow=createFlow({$,esc,icon,api,toast,field,opts,showDialog,promptName,data:()=>data,change,node,file,openNode,openFile,media,image:isImage,
  dragged:()=>dragProject===data.p?draggedFile:null,remove:()=>action("deleteNode"),
  clear:()=>{selectedNodes.clear();sel=null;paintSelection();inspect();syncPanels()},

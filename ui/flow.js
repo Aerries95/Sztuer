@@ -9,7 +9,7 @@ function createFlow(h){
  popup.id="flowPopup";popup.hidden=true;document.body.append(popup)
  const error=e=>toast(e.message||String(e)),call=fn=>(...args)=>Promise.resolve().then(()=>fn(...args)).catch(error)
  const request=args=>api("flow",args)
- const linked=({src,dst})=>node(dst)?.parent===src||data().edges.some(e=>e.src===src&&e.dst===dst)
+ const linked=({src,dst})=>data().edges.some(e=>e.src===src&&e.dst===dst)
  const status=s=>$("flowSave").textContent=s
  const flush=async()=>{if(editor)await editor.flush()}
  const dismiss=()=>popup.hidden=true

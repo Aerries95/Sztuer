@@ -27,10 +27,12 @@ python app.py
 ```powershell
 cargo test --locked --manifest-path rust-core/Cargo.toml
 python tools/check_core.py
+python tools/check_mind.py
+python tools/check_mind_ui.py
 python tools/check_flow.py
 python tools/check_editor.py
 python tools/verify.py
-python tools/check_package.py dist/Sztuer-1.1.0.exe
+python tools/check_package.py dist/Sztuer-1.2.0.exe
 ```
 
 运行 `python tools/screenshots.py` 将使用虚构票据重新生成 `docs/images` 下的四张截图。

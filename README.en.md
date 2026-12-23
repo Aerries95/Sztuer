@@ -2,7 +2,7 @@
 
 A local Windows workspace for project files, task maps and editable Excalidraw flowcharts.
 
-[Download 1.1 for Windows x64](https://github.com/Aerries95/Sztuer/releases/download/v1.1/Sztuer-v1.1-x64.msi) · [中文说明](README.md) · [Releases](https://github.com/Aerries95/Sztuer/releases)
+[Download 1.2 for Windows x64](https://github.com/Aerries95/Sztuer/releases/download/v1.2/Sztuer-v1.2-x64.msi) · [中文说明](README.md) · [Releases](https://github.com/Aerries95/Sztuer/releases)
 
 ![A monthly ledger in Sztuer](docs/images/ledger.png)
 

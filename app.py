@@ -21,6 +21,7 @@ from urllib.parse import urlsplit, unquote
 
 from library import Library
 from history import History
+import mind
 import assistant_ops
 import graph_ops
 import flowboards
@@ -58,6 +59,8 @@ def seed(lib):
         ("设计评审","审核",1,568,0,["调研笔记.txt"],"核对画面与创作简报。"),
         ("归档交付","待开始",2,568,248,["交付清单.md"],"确认目录结构并导出最终文件。")]:
         n = lib.edit_node(p,dict(title=title,status=status,parent=None if parent is None else nodes[parent],x=x,y=y,note=note))
+        if parent is not None:
+            graph_ops.connect(lib,p,nodes[parent],n)
         nodes.append(n)
         for file in items:
             lib.bind(p,n,files[file])
@@ -89,7 +92,8 @@ def dispatch(lib,op,a):
     labels["pin"]="修改节点快捷按钮"
     labels["arrangeCanvas"]="自动整理导图"
     labels["nodeRecord"]="更新节点记录"
-    graph_op=op in {"pin","node","nodeText","moveNodes","dropNode","deleteNode","deleteNodes","connect","disconnect","bind","unbind","directoryMap"}
+    labels["mind"]={"move":"移动节点","add":"新建想法","copy":"复制分支","convert":"转换节点","layout":"切换布局","relation":"编辑关系线","parent":"移动分支"}.get(a.get("action"),"编辑导图")
+    graph_op=op in {"mind","pin","node","nodeText","moveNodes","dropNode","deleteNode","deleteNodes","connect","disconnect","bind","unbind","directoryMap"}
     capture=history.graph if graph_op or op in ("arrangeCanvas","nodeRecord") else history.capture
     before = capture(p) if op in labels else None
     try:
@@ -109,6 +113,7 @@ def dispatch(lib,op,a):
         if hasattr(lib,"bridge"):
             result["chatgptEnabled"]=bool(lib.bridge.info(p)["endpoint"])
             result["chatgptRevision"]=lib.bridge.versions.get(p,0)
+        result["redo"] = lib.rows("select name from revisions where p=? and kind='redo' order by id desc limit 1",(p,))
         result["undo"] = lib.rows("select name from revisions where p=? and kind='undo' order by id desc limit 1",(p,))
     return result
 
@@ -125,7 +130,7 @@ def execute(lib,op,a):
             return lib.state(p)
         graph=lib.history.graph(p)
         return dict(graphOnly=True,p=p,nodes=graph_ops.with_wire_colors(graph["nodes"]),binds=graph["binds"],shortcuts=graph["shortcuts"],
-                    edges=graph["edges"],projects=lib.projects(),progress=graph_ops.project_progress(graph["nodes"]))
+                    relations=graph["relations"],layouts=graph["layouts"],edges=graph["edges"],projects=lib.projects(),progress=graph_ops.project_progress(graph["nodes"]))
     if op=="flow":
         return flowboards.command(lib,p,a)
     if op=="flowPNG":
@@ -240,6 +245,10 @@ def execute(lib,op,a):
     if op=="newFile":
         created=lib.new_file(p,a.get("parent"),a["name"])
         return dict(lib.state(p),created=created)
+    if op=="mind":
+        with lib.db:
+            key=mind.command(lib,p,a)
+        return dict(graph_result(),selected=key)
     if op=="nodeText":
         n=lib.node(p,a["n"])
         key=a["field"]
@@ -295,17 +304,24 @@ def execute(lib,op,a):
             raise ValueError("请输入版本名称。")
         lib.history.save(p,"manual",name,lib.history.capture(p))
         return lib.history.entries(p)
-    if op in ("rollback","undo"):
-        if op=="undo":
-            records = lib.rows("select id,body,name from revisions where p=? and kind='undo' order by id desc limit 1",(p,))
+    if op in ("undo","redo","rollback"):
+        if op=="rollback":
+            record=lib.one("select body from revisions where p=? and kind='manual' and id=?",(p,a["id"]))
+            lib.history.restore(p,json.loads(record["body"]))
         else:
-            records = lib.rows("select id,body from revisions where p=? and kind='manual' and id=?",(p,a["id"]))
-        if not records:
-            raise ValueError("没有可恢复的记录。")
-        record = records[0]
-        lib.history.restore(p,json.loads(record["body"]),record["id"] if op=="undo" else None)
-        if op=="undo":
-            activity.event(lib,p,"撤销",[record["name"]])
+            record=lib.one("select id,body,name from revisions where p=? and kind=? order by id desc limit 1",(p,op))
+            body=json.loads(record["body"])
+            graph=body.get("graph") and "conversion" not in body
+            reverse=lib.history.graph(p) if graph else None
+            lib.history.restore(p,body,record["id"])
+            if graph:
+                with lib.db:
+                    lib.db.execute("insert into revisions(p,kind,name,created,body) values(?,?,?,strftime('%s','now'),?)",
+                        (p,"redo" if op=="undo" else "undo",record["name"],json.dumps(reverse,ensure_ascii=False)))
+            else:
+                with lib.db:
+                    lib.db.execute("delete from revisions where p=? and kind='redo'",(p,))
+            activity.event(lib,p,"撤销" if op=="undo" else "重做",[record["name"]])
         return lib.state(p)
     if op=="appearance":
         settings = appearance(lib,p)
@@ -390,6 +406,7 @@ def execute(lib,op,a):
         with lib.db:
             lib.db.executemany("update nodes set parent=? where id=?",reparent)
             lib.db.executemany("delete from nodes where id=?",((i,) for i in selected))
+            mind.arrange(lib,p)
     elif op=="pin":
         lib.pin(p,n,f,a["enabled"] is True)
         return graph_result()

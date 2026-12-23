@@ -1,0 +1,17 @@
+#tools select{appearance:auto;width:auto;max-width:105px;min-width:70px;padding:5px;border:0;border-radius:8px;background:var(--tint);color:var(--ink);cursor:pointer;font-size:14px}
+#tools .floating{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+#tools .floating>*{flex-shrink:0}
+#board .node.idea:not(.with-art):not(.preview-point){justify-content:center;gap:8px}
+#board .node.idea .status{background:none;transform:none;color:var(--green);padding:0}
+#board .node.idea .status:before,#board .node.idea .status:after{display:none}
+#board .node.idea:not(.chosen) .status{opacity:.72}
+#board .node.mind-target{outline:3px dashed var(--green);outline-offset:6px;border-radius:12px;background:var(--container)}
+#board .node.mind-target:after{content:"移到此分支";position:absolute;bottom:100%;background:var(--paper);color:var(--green);padding:5px 12px;border-radius:8px}
+#board .wire text{pointer-events:auto;cursor:pointer;font-size:16px;stroke:var(--paper);stroke-width:5px;paint-order:stroke}
+#board .wire polygon{pointer-events:none;stroke:none}
+#mindInput{position:absolute;z-index:30;width:211px;padding:10px 13px;background:var(--paper);color:var(--ink);font-size:20px;outline:2px solid var(--green);border-radius:12px 8px;box-shadow:var(--lift)}
+.mind-type{margin:8px 0 10px;color:var(--green)}
+#inspector .mind-text{font-size:14px;color:var(--green);padding:0 0 9px}
+#relColor{height:42px;padding:4px}
+#relBend{accent-color:var(--green)}
+@media(max-width:1100px){#tools{max-width:calc(100% - 95px)}}

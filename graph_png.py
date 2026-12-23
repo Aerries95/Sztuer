@@ -17,10 +17,11 @@ def render_graph(lib,p,font_path,show_hidden=False,state=None):
         f=files.get(b["f"])
         if f and Path(f["name"]).suffix.lower() in (".png",".jpg",".jpeg",".webp",".gif",".bmp"):
             images.setdefault(b["n"],f)
-    left=min(n["x"] for n in nodes.values())-40
-    top=min(n["y"] for n in nodes.values())-40
-    width=max(n["x"] for n in nodes.values())+251-left
-    height=max(n["y"] for n in nodes.values())+220-top
+    margin=380 if state.get("relations") else 60
+    left=min(n["x"] for n in nodes.values())-margin
+    top=min(n["y"] for n in nodes.values())-margin
+    width=max(n["x"] for n in nodes.values())+211+margin-left
+    height=max(n["y"] for n in nodes.values())+180+margin-top
     scale=min(2,12000/max(width,height),math.sqrt(24000000/(width*height)))
     canvas=Image.new("RGB",(math.ceil(width*scale),math.ceil(height*scale)),"#ffffff")
     draw=ImageDraw.Draw(canvas)
@@ -29,36 +30,41 @@ def render_graph(lib,p,font_path,show_hidden=False,state=None):
     def font(size):
         return ImageFont.truetype(str(font_path),max(1,round(size*scale)))
     title_font,status_font=font(19),font(14)
-    links=[(n["parent"],n["id"]) for n in nodes.values() if n["parent"] in nodes]
-    links.extend((e["src"],e["dst"]) for e in state["edges"])
-    spanning={a for a,b in links if nodes[b]["x"]-nodes[a]["x"]>422}
-    for a,b in links:
+    edges={(e["src"],e["dst"]) for e in state["edges"]}
+    links=[dict(src=n["parent"],dst=n["id"],branch=True) for n in nodes.values() if n["parent"] in nodes]
+    links.extend(e for e in state["edges"] if nodes[e["dst"]]["parent"]!=e["src"])
+    links.extend(state.get("relations",[]))
+    for e in links:
+        a,b=e["src"],e["dst"]
+        if a not in nodes or b not in nodes:
+            continue
         start,end=nodes[a],nodes[b]
-        x,y=start["x"]+211,start["y"]+65
-        ex,ey=end["x"],end["y"]+65
-        # Keep backwards links within the image bounds.
-        bend=min(32,abs(ex-x)/2) if ex<x else max(20,(ex-x)*.52)
-        obstacles=sorted((n["y"] for n in nodes.values() if x<=n["x"]<=ex-211)) if ex-x>211 else []
-        if obstacles:
-            lane=y
-            bottom=-math.inf
-            for obstacle in obstacles:
-                if obstacle-6>bottom:
-                    lane_top=obstacle-6
-                bottom=max(bottom,obstacle+186)
-                if lane_top<=y<=bottom:
-                    lane=lane_top if y-lane_top<bottom-y else bottom
-            curve=[point(px,py) for px,py in ((x,y),(x+24,y),(x+24,lane),
-                   (ex-24,lane),(ex-24,ey),(ex,ey))]
-        elif a in spanning and ex-x>=48:
-            curve=[point(px,py) for px,py in ((x,y),(x+24,y),(x+24,ey),(ex,ey))]
-        else:
-            curve=[]
-            for i in range(49):
-                t=i/48;s=1-t
-                curve.append(point(s**3*x+3*s*s*t*(x+bend)+3*s*t*t*(ex-bend)+t**3*ex,
-                                   (s**3+3*s*s*t)*y+(3*s*t*t+t**3)*ey))
-        draw.line(curve,fill=start["wire_color"],width=max(1,round(2*scale)))
+        vertical=abs(start["x"]-end["x"])<215
+        axis="y" if vertical else "x"
+        sign=1 if end[axis]>=start[axis] else -1
+        x=start["x"]+105+(0 if vertical else sign*105)
+        u=end["x"]+105-(0 if vertical else sign*105)
+        y=start["y"]+((180 if a in images else 125) if sign>0 else 0) if vertical else start["y"]+65
+        v=end["y"]+((180 if b in images else 125) if sign<0 else 0) if vertical else end["y"]+65
+        arc=e.get("bend",0 if e.get("branch") else -48)
+        cx=(x+u)/2+(arc if vertical else 0)
+        cy=(y+v)/2+(0 if vertical else arc)
+        color=e.get("color",start["wire_color"] if e.get("branch") else "#dc8057")
+        curve=[]
+        for i in range(65):
+            t=i/64
+            s=1-t
+            if e.get("branch"):
+                f=t*t*(3-2*t)
+                curve.append(point(x+(u-x)*(f if vertical else t),y+(v-y)*(t if vertical else f)))
+            else:
+                curve.append(point(s*s*x+2*s*t*cx+t*t*u,s*s*y+2*s*t*cy+t*t*v))
+        draw.line(curve,fill=color,width=max(1,round(2*scale)))
+        if "label" not in e and (a,b) in edges:
+            angle=math.atan2(v-cy,u-cx)
+            draw.polygon([curve[-1]]+[point(u-13*math.cos(angle+k),v-13*math.sin(angle+k)) for k in (-.42,.42)],fill="#dc8057")
+        if e.get("label"):
+            draw.text(curve[32],e["label"],font=status_font,anchor="ms",fill=color,stroke_width=max(1,round(2*scale)),stroke_fill="white")
     for n in nodes.values():
         x,y=n["x"],n["y"]
         picture=images.get(n["id"])
@@ -74,7 +80,7 @@ def render_graph(lib,p,font_path,show_hidden=False,state=None):
             except OSError:
                 pass
         offset=96 if picture else 22
-        draw.text(point(x+13,y+offset),n["status"],font=status_font,fill="#304bd5")
+        draw.text(point(x+13,y+offset),"想法" if n["kind"]=="idea" else n["status"],font=status_font,fill="#304bd5")
         title=n["title"]
         while title and draw.textlength(title+("…" if title!=n["title"] else ""),font=title_font)>185*scale:
             title=title[:-1]

@@ -1,4 +1,5 @@
 """Managed project files, stable bindings and export manifests."""
+import mind
 import contextlib
 import ctypes
 import hashlib
@@ -88,6 +89,12 @@ class Library:
         self.db.executescript("""create table if not exists timeline(id integer primary key,p text,created real,title text,details text);
             create index if not exists project_events on timeline(p,id);
             create table if not exists watch_baseline(p text primary key,inventory text);""")
+
+        try:
+            mind.migrate(self)
+        except Exception:
+            self.db.close()
+            raise
 
     def rows(self, sql, args=()):
         return [dict(r) for r in self.db.execute(sql, args)]
@@ -332,7 +339,7 @@ class Library:
                     if n["id"] in pending:
                         n["review_files"]=json.dumps(baselines[n["id"]],ensure_ascii=False)
                         self.db.execute("update nodes set review_files=? where id=?",(n["review_files"],n["id"]))
-        return dict(p=p,projects=self.projects(),files=files,nodes=with_wire_colors(nodes),binds=binds,progress=project_progress(nodes),
+        return dict(**mind.snapshot(self,p),p=p,projects=self.projects(),files=files,nodes=with_wire_colors(nodes),binds=binds,progress=project_progress(nodes),
                     shortcuts=self.shortcuts(p),
                     edges=self.rows("select src,dst from edges where p=?",(p,)))
 
@@ -352,6 +359,8 @@ class Library:
         with self.db:
             if a.get("id"):
                 previous=self.node(p,n)
+                if previous["kind"]=="idea" and previous["status"]!=a["status"]:
+                    raise ValueError("请先转为任务。")
                 if previous["status"]!=a["status"] and a["status"]=="完成":
                     import json
                     missing=[c["text"] for c in json.loads(previous["checks"]) if not c["done"]]
@@ -362,13 +371,12 @@ class Library:
             else:
                 self.db.execute("insert into nodes(id,p,parent,title,status,x,y,note) values(?,?,?,?,?,?,?,?)",
                     (n,p,parent,title,a["status"],a["x"],a["y"],a.get("note","")))
-            if a["status"]=="进行中":
+            if a["status"]=="进行中" and a.get("kind","task")=="task":
                 self.db.execute("""with recursive links(src,dst) as (
-                    select parent,id from nodes where p=? and parent is not null
-                    union select src,dst from edges where p=?
+                    select src,dst from edges where p=?
                 ), upstream(id) as (select src from links where dst=?
                     union select src from links join upstream on dst=id)
-                    update nodes set status='进行中' where p=? and status='待开始' and id in upstream""",(p,p,n,p))
+                    update nodes set status='进行中' where p=? and status='待开始' and id in upstream""",(p,n,p))
         return n
 
     def shortcuts(self,p):

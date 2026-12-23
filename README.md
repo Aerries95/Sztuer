@@ -6,11 +6,11 @@
 
 Windows 本地项目工作台 · 文件树 · 思维导图 · Excalidraw 流程图
 
-[![Windows x64](https://img.shields.io/badge/Windows-x64-2856c4?style=flat-square)](https://github.com/Aerries95/Sztuer/releases/tag/v1.1)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-2856c4?style=flat-square)](https://github.com/Aerries95/Sztuer/releases/tag/v1.2)
 [![Release](https://img.shields.io/github/v/release/Aerries95/Sztuer?style=flat-square&label=release)](https://github.com/Aerries95/Sztuer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Aerries95/Sztuer/total?style=flat-square)](https://github.com/Aerries95/Sztuer/releases)
 
-[**下载 Windows 安装包**](https://github.com/Aerries95/Sztuer/releases/download/v1.1/Sztuer-v1.1-x64.msi) · [使用示例](#用一个月的票据试试) · [版本记录](CHANGELOG.md) · [English](README.en.md)
+[**下载 Windows 安装包**](https://github.com/Aerries95/Sztuer/releases/download/v1.2/Sztuer-v1.2-x64.msi) · [使用示例](#用一个月的票据试试) · [版本记录](CHANGELOG.md) · [English](README.en.md)
 
 </div>
 
@@ -18,13 +18,21 @@ Windows 本地项目工作台 · 文件树 · 思维导图 · Excalidraw 流程�
 
 月底复核一笔印刷费时，收据在图片目录，金额在流水表里，核对意见又记在别处。Sztuer 把这些文件关联到同一个任务。点开「核对流水」，就能查到原件、备注和进度。一个文件可以出现在多个节点上，项目里只保留一份。
 
+## 先记想法，再安排任务
+
+选中节点，按 Tab 写一个子想法，按 Enter 确认。再按 Enter 就能继续添加同级想法。把需要执行的想法转成任务，它才会计入项目进度。
+
+![左右发散导图中，铰链与滑轨通过带有安装尺寸说明的关系线相连](docs/images/mind-map.png)
+
+在画布底部切换布局和连线类型。用分支线组织层级，用关系线标注「共用安装孔」，再用依赖线安排先后顺序。拖动分支时，原来关联的图纸仍在项目文件夹里。
+
 ## 三分钟上手
 
-1. 下载 [Sztuer 1.1 x64](https://github.com/Aerries95/Sztuer/releases/download/v1.1/Sztuer-v1.1-x64.msi)，在 Windows 上双击安装。首次运行可直接体验内置示例项目。
+1. 下载 [Sztuer 1.2 x64](https://github.com/Aerries95/Sztuer/releases/download/v1.2/Sztuer-v1.2-x64.msi)，在 Windows 上双击安装。首次运行可直接体验内置示例项目。
 2. 新建项目，拖入文件夹。在思维导图的工具栏选择「按目录生成导图」，文件夹生成分支，单个文件留在关联列表中。
 3. 切到「流程图」，从左侧拖入需要的任务。画箭头尝试不同方案，确认先后关系后再右键选择「设为前置依赖」。
 
-> 从早期版本升级时，建议在「设置 → 项目版本」保存快照，再从系统托盘退出 Sztuer。安装完成后从桌面快捷方式打开。当前 Windows 内部版本为 1.1.0。
+> 从早期版本升级时，建议在「设置 → 项目版本」保存快照，再从系统托盘退出 Sztuer。安装完成后从桌面快捷方式打开。当前 Windows 内部版本为 1.2.0。
 
 ## 用一个月的票据试试
 
@@ -79,7 +87,7 @@ npm.cmd --prefix editor ci
 powershell.exe -NoProfile -File tools/build-flow.ps1
 ```
 
-安装包在 `dist/Sztuer-v1.1-x64.msi`。在 [Releases](https://github.com/Aerries95/Sztuer/releases) 可获取安装包和 SHA-256 校验文件。
+安装包在 `dist/Sztuer-v1.2-x64.msi`。在 [Releases](https://github.com/Aerries95/Sztuer/releases) 可获取安装包和 SHA-256 校验文件。
 
 ## 反馈与致谢
 

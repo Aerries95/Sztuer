@@ -2,6 +2,7 @@
 
 | 来源 | 用途和许可 |
 | --- | --- |
+| [Minder](https://github.com/phase1geo/minder) | 思维导图快捷键、分支排版与关系线的交互设计参考 |
 | [Excalidraw](https://github.com/excalidraw/excalidraw) | 绘图编辑器，见 [MIT](ui/Excalidraw-LICENSE.txt) |
 | [Rough.js](https://github.com/rough-stuff/rough) | 导图轮廓与连线。依赖版本见 [npm lockfile](editor/package-lock.json) |
 | [Looseleaf](https://github.com/kevintngo/looseleaf) | 界面设计参考、Kevin Sans，见 [MIT](ui/Looseleaf-LICENSE.txt) |

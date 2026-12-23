@@ -2,6 +2,7 @@
 import hashlib
 import json
 import flowboards
+import mind
 import os
 import shutil
 import stat
@@ -79,7 +80,7 @@ class History:
                 raise ValueError("目录包含重解析点，无法制作完整快照。")
             digest = None if path.is_dir() else self.blob(path,info)
             files.append([path.relative_to(root).as_posix(),digest,bool(info.st_file_attributes & 2),info.st_mtime_ns])
-        return {"boards":flowboards.snapshot(lib,p),"files":lib.rows("select * from files where p=? order by rowid",(p,)),
+        return {**mind.snapshot(lib,p),"boards":flowboards.snapshot(lib,p),"files":lib.rows("select * from files where p=? order by rowid",(p,)),
                 "shortcuts":lib.shortcuts(p),
                 "nodes":lib.rows("select * from nodes where p=? order by rowid",(p,)),
                 "edges":lib.rows("select * from edges where p=?",(p,)),
@@ -89,7 +90,7 @@ class History:
 
     def graph(self,p):
         lib=self.lib
-        return dict(graph=True,nodes=lib.rows("select * from nodes where p=? order by rowid",(p,)),
+        return dict(**mind.snapshot(lib,p),graph=True,nodes=lib.rows("select * from nodes where p=? order by rowid",(p,)),
                     shortcuts=lib.shortcuts(p),
                     edges=lib.rows("select * from edges where p=?",(p,)),
                     binds=lib.rows("select n,f from binds join nodes on n=nodes.id where p=?",(p,)),
@@ -103,6 +104,7 @@ class History:
         self.lib.db.execute("insert into revisions(p,kind,name,created,body) values(?,?,?,?,?)",
                                 (p,kind,name,time.time(),json.dumps(body,ensure_ascii=False)))
         if kind=="undo":
+            self.lib.db.execute("delete from revisions where p=? and kind='redo'",(p,))
             self.lib.db.execute("""delete from revisions where p=? and kind='undo' and id not in
                   (select id from revisions where p=? and kind='undo' order by id desc limit 30)""",(p,p))
 
@@ -143,11 +145,14 @@ class History:
                 if consume:
                     lib.db.execute("delete from revisions where p=? and id=?",(p,consume))
             return
+        if "nodes" in body:
+            mind.upgrade(body,p)
         if body.get("graph"):
             with lib.db:
                 flowboards.undo_conversion(lib,p,body)
                 lib.db.execute("delete from nodes where p=?",(p,))
-                for table in ("nodes","edges","binds","directory_binds","shortcuts"):
+                lib.db.execute("delete from layouts where p=?",(p,))
+                for table in ("nodes","edges","relations","layouts","binds","directory_binds","shortcuts"):
                     for row in body.get(table,[]):
                         if table=="shortcuts" and not lib.db.execute("select 1 from binds where n=? and f=?",(row["n"],row["anchor"])).fetchone():
                             continue
@@ -192,9 +197,9 @@ class History:
             staging.rename(root)
             with lib.db:
                 flowboards.restore(lib,p,body)
-                for table in ("files","nodes","appearance"):
+                for table in ("files","nodes","appearance","layouts"):
                     lib.db.execute(f"delete from {table} where p=?",(p,))
-                for table in ("files","nodes","binds","directory_binds","edges","appearance","shortcuts"):
+                for table in ("files","nodes","binds","directory_binds","edges","relations","layouts","appearance","shortcuts"):
                     for row in body.get(table,[]):
                         cols = list(row)
                         lib.db.execute(f"insert into {table} ({','.join(cols)}) values ({','.join('?' for _ in cols)})",tuple(row.values()))

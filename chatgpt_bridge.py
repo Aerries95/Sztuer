@@ -152,13 +152,13 @@ class Bridge:
         method=msg.get("method")
         if method=="initialize":
             return {"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},
-                              "serverInfo":{"name":"Sztuer","version":"1.1.0"}}}
+                              "serverInfo":{"name":"Sztuer","version":"1.2.0"}}}
         if method=="ping":
             return {"result":{}}
         if method=="tools/list":
             empty={"type":"object","properties":{},"additionalProperties":False}
             item={"type":"object","required":["title"],"properties":{"title":{"type":"string","maxLength":100},
-                  "note":{"type":"string","maxLength":4000},"parent":{"type":["integer","null"],"description":"Index of an earlier node, zero based."}},"additionalProperties":False}
+                  "kind":{"type":"string","enum":["idea","task"]},"note":{"type":"string","maxLength":4000},"parent":{"type":["integer","null"],"description":"Index of an earlier node, zero based."}},"additionalProperties":False}
             item["properties"]["file_paths"]={"type":"array","maxItems":100,"items":{"type":"string"},"description":"Optional exact project-relative file paths. Omit to match the title or part code automatically."}
             schema={"type":"object","required":["request_id","nodes"],"properties":{"request_id":{"type":"string","description":"Unique ID for this write; reuse on retry.","maxLength":128},
                     "nodes":{"type":"array","minItems":1,"maxItems":100,"items":item}},"additionalProperties":False}
@@ -186,7 +186,14 @@ class Bridge:
         if params.get("name")=="get_outline":
             if not self.info(p)["readOutline"]:
                 return {"result":dict(reply("当前项目尚未授权读取导图。"),isError=True)}
-            rows=self.lib.rows("select id,title,parent from nodes where p=? order by rowid",(p,))
+            rows=self.lib.rows("select id,title,parent,kind from nodes where p=? order by rowid",(p,))
+            index={n["id"]:n for n in rows}
+            for n in rows:
+                n.update(dependencies=[],relations=[])
+            for e in self.lib.rows("select src,dst from edges where p=?",(p,)):
+                index[e["dst"]]["dependencies"].append(e["src"])
+            for e in self.lib.rows("select src,dst,label from relations where p=?",(p,)):
+                index[e["src"]]["relations"].append(e)
             return {"result":reply(json.dumps(rows,ensure_ascii=False))}
         try:
             if params.get("name")=="flowchart":
@@ -263,8 +270,8 @@ class Bridge:
             positions={i:(x,y+offset) for i,(x,y) in positions.items()}
         pairs,ambiguous=binding_plan(lib,p,zip(ids,items))
         with lib.db:
-            lib.db.executemany("insert into nodes(id,p,parent,title,status,x,y,note) values(?,?,?,?,?,?,?,?)",
-                [(ids[i],p,ids[parents[i]] if parents[i] is not None else anchor,item["title"].strip(),"待开始",*positions[i],item.get("note","")) for i,item in enumerate(items)])
+            lib.db.executemany("insert into nodes(id,p,parent,title,status,x,y,note,kind) values(?,?,?,?,?,?,?,?,?)",
+                [(ids[i],p,ids[parents[i]] if parents[i] is not None else anchor,item["title"].strip(),"待开始",*positions[i],item.get("note",""),"idea" if item.get("kind")=="idea" else "task") for i,item in enumerate(items)])
             lib.db.executemany("insert into binds values(?,?)",pairs)
             lib.history.record(p,"undo","写入 MCP 讨论",before)
             lib.db.execute("insert into chatgpt_writes values(?,?,?,?)",(p,req,digest,len(items)))
